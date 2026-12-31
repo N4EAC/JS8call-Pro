@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#define JS8PRO_VERSION "@PROJECT_VERSION@"

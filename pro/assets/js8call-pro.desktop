@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=JS8call Pro
+Comment=JS8 weak-signal messaging client
+Exec=js8call-pro
+Icon=js8call-pro
+Terminal=false
+Categories=Network;HamRadio;

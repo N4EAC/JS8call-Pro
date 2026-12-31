@@ -1,0 +1,8 @@
+{
+  "source": "JS8call Pro 0.19 before decoder changes",
+  "installed_source_uuid": "4703AE98-CA53-342B-B70B-CCCC81D14706",
+  "files": {
+    "JS8.cpp": "014c52b86a295ed5ea4f9ada452364f47ac5b87aaf166afade546208502d56c5",
+    "JS8.hpp": "be88a978fc3deb6060c9cb22251bb586b6889e89644b23d7d82fdb0945490aeb"
+  }
+}

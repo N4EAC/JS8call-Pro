@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>${MACOSX_BUNDLE_EXECUTABLE_NAME}</string>
+  <key>CFBundleIdentifier</key><string>org.js8callpro.desktop</string>
+  <key>CFBundleName</key><string>JS8call Pro</string>
+  <key>CFBundleDisplayName</key><string>JS8call Pro</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
+  <key>CFBundleVersion</key><string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
+  <key>CFBundleIconFile</key><string>js8call-pro.icns</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>JS8call Pro uses the selected audio input to receive and decode JS8 radio signals when you enable RX.</string>
+  <key>NSHumanReadableCopyright</key><string>Derived from JS8Call / WSJT-X; see original source notices and COPYING.</string>
+</dict></plist>

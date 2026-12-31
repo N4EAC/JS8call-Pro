@@ -1,23 +1,43 @@
-# JS8Call
+# JS8call Pro — BETA 1
 
-JS8Call is an experiment in combining the robustness of FT8 (a weak-signal mode by K1JT) with a messaging and network protocol layer for weak signal communication. The open source software is designed for connecting amateur radio operators who are operating under weak signal conditions and offers real-time keyboard-to-keyboard messaging, store-and-forward messaging, and automatic station announcements. 
+A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/js8call/js8call), with the original JS8 wire codec and a native C++ modem integration. This is an unofficial beta, independently developed from upstream JS8Call. Full feature parity and field validation remain in progress.
 
-* Read more on the original design inspiration here: https://github.com/jsherer/ft8call
+![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-* For release announcements and discussion, join the JS8Call mailing list here: https://groups.io/g/js8call
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1)
 
-* * Version 2.3.1 is the latest release of JS8Call. The latest official build and installers are available at https://github.com/js8call/js8call/releases
-    * `win64.exe` for Windows
-    * `.dmg` for Mac
-    * `_amd64.deb` is the installer for Debian-based Linux systems such as Ubuntu, Mint, or Debian itself for regular PCs (not Raspi)
-    * `x86_64.rpm` is the installer for Linux systems using the rpm package format, such as Fedora, for regular PCs.
-    * `x86_64.AppImage` for Linux systems on regular PCs that face dependency problems with whichever of the previous two installers should be pertinent.
-    * There is no installer for Raspi yet. For this and other platforms, or if all of our pre-build installers do not work on your particular system, you can try compiling from source code.
- 
-* Documentation is available here: https://docs.google.com/document/d/159S4wqMUVdMA7qBgaSWmU-iDI4C9wd4CuWnetN68O9U/edit?pli=1#heading=h.kfnyge37yfr
+## Included
 
-* Future development is community led in the JS8Call-Improved project: https://github.com/JS8Call-improved/JS8Call-improved
+- Band Activity on the left, live receive/transmit conversation in the center, Call Activity on the right; saved panel widths and split positions.
+- Light/dark themes, scalable console text and selectable monospaced fonts; Monaco is the default where installed, with a platform fallback.
+- Compact waterfall, analog level meter with clip indicator, paired RX/TX gain knobs and cycle progress display.
+- Upstream message encoding, four JS8 speeds, live decoded activity, directed commands, heartbeat/ACK scheduling, AUTO reply gates, relay/store-and-forward, inbox, saved messages and logging.
+- Hamlib CAT/PTT, Commander/HRD drivers and TCI CAT/network audio. Original Windows OmniRig sources are included; Windows operation is unverified.
+- Band hopping, import of original settings/history, local API lifecycle events and approved GhostNet presets (GN US 40m/20m/80m).
+- Optional enhanced receive search adapted from JS8Call-improved. The standard encoder remains unchanged. Offline corpus results do not establish an on-air sensitivity gain.
 
-# Notice
+CW identification remains inactive. New profiles start with CAT disconnected, RX stopped and TX disarmed. Existing startup preferences are retained; review them before opening the app with equipment connected.
 
-JS8Call is a derivative of the WSJT-X application, restructured and redesigned for message passing using a custom FSK modulation called JS8. It is not supported by nor endorsed by the WSJT-X development group. While the WSJT-X group maintains copyright over the original work and code, JS8Call is a derivative work licensed under and in accordance with the terms of the GPLv3 license. The source code modifications are public and can be found in js8call branch of this repository: https://github.com/js8call/js8call
+## Download and install
+
+The BETA 1 download is **macOS Apple Silicon (arm64)**, with a declared minimum OS of **macOS 27.3**. It is a local development build with an **ad-hoc signature**, without Developer ID signing or notarization. Intel Mac, earlier macOS, Windows and Linux binaries are not provided. Source builds on other systems remain unverified.
+
+Download the ZIP and SHA256SUMS from the release, verify the checksum, extract **JS8call Pro.app**, and copy it into Applications. Quit an older Pro before replacing it. Replacing the bundle does not remove its separately stored settings/history; back up your profile before beta use. No other radio program is required to be replaced or modified. Gatekeeper may block the unsigned-developer download; consult [Apple's per-app opening guidance](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
+
+## Build and test
+
+See [BUILDING.md](docs/BUILDING.md). The interface uses wxWidgets; preserved codec and network driver internals use Qt **Core/Network**, without Qt Widgets or the upstream GUI. The root tree retains upstream source required by the Pro build; configure **`pro/`**, not the root project.
+
+The reviewed source passed **25/25 offline regression tests** and **25/25 ASan/UBSan tests**, with leak detection disabled for the sanitizer run. Native light/dark UI smoke checks also passed. These checks use prerecorded input, synthetic waveforms and mock/local-emulator connections; they do not certify a physical radio, RF output or every TCI server. See [validation and beta limitations](docs/BETA-1.md).
+
+## Configuration
+
+Set callsign/grid in Settings → General. Configure your rig in Settings → Radio and independent RX/TX transports in Settings → Audio. CAT connection, input capture and transmission are explicit actions unless you opt into startup actions. TCI transport details and emulator tests are documented in [pro/tci/README.md](pro/tci/README.md) and [pro/tests/tci_emulator/README.md](pro/tests/tci_emulator/README.md).
+
+Use View → Console Fonts or Settings → UI to select an installed monospaced font for chat and activity tables. Interface labels and buttons retain their UI font. [Font samples](docs/images/console-font-options.png).
+
+## Attribution and license
+
+Derived from JS8Call/WSJT-X, retaining original authorship and license notices. Baseline upstream commit: `a7ff1be0b389d287fdc56e2ea0d06962aa68127d`. Selected receiver/dictionary work derives from [JS8Call-improved](https://github.com/JS8Call-improved/JS8Call-improved), pinned at `537e40595b96b817c6a3d9b9def345da3887edc0`. Pro modifications use **GPL-3.0-or-later**; see [COPYING](COPYING), source-specific notices and [source provenance](docs/PROVENANCE.md). Bundled dependency notices and Homebrew source recipes accompany the app.
+
+Report reproducible issues with Pro version, OS, rig/server version and sanitized logs. Do not include private profiles, credentials or station history unintentionally.

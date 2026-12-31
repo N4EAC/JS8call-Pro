@@ -1,0 +1,388 @@
+[
+  {
+    "package": "brotli-1.2.1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/brotli-1.2.1/brotli.rb",
+        "sourceUrl": "https://github.com/google/brotli/archive/refs/tags/v1.2.1.tar.gz",
+        "sourceSha256": "98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/brotli-1.2.1/LICENSE"
+    ]
+  },
+  {
+    "package": "double-conversion-3.4.0",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/double-conversion-3.4.0/double-conversion.rb",
+        "sourceUrl": "https://github.com/google/double-conversion/archive/refs/tags/v3.4.0.tar.gz",
+        "sourceSha256": "42fd4d980ea86426e457b24bdfa835a6f5ad9517ddb01cdb42b99ab9c8dd5dc9"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/double-conversion-3.4.0/AUTHORS",
+      "ThirdPartyNotices/double-conversion-3.4.0/COPYING",
+      "ThirdPartyNotices/double-conversion-3.4.0/LICENSE"
+    ]
+  },
+  {
+    "package": "fftw-3.3.11",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/fftw-3.3.11/fftw.rb",
+        "sourceUrl": "https://fftw.org/fftw-3.3.11.tar.gz",
+        "sourceSha256": "5630c24cdeb33b131612f7eb4b1a9934234754f9f388ff8617458d0be6f239a1"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/fftw-3.3.11/AUTHORS",
+      "ThirdPartyNotices/fftw-3.3.11/COPYING",
+      "ThirdPartyNotices/fftw-3.3.11/COPYRIGHT"
+    ]
+  },
+  {
+    "package": "flac-1.5.0",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/flac-1.5.0/flac.rb",
+        "sourceUrl": "https://ftp.osuosl.org/pub/xiph/releases/flac/flac-1.5.0.tar.xz",
+        "sourceSha256": "f2c1c76592a82ffff8413ba3c4a1299b6c7ab06c734dee03fd88630485c2b920"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/flac-1.5.0/AUTHORS",
+      "ThirdPartyNotices/flac-1.5.0/COPYING.FDL",
+      "ThirdPartyNotices/flac-1.5.0/COPYING.GPL",
+      "ThirdPartyNotices/flac-1.5.0/COPYING.LGPL",
+      "ThirdPartyNotices/flac-1.5.0/COPYING.Xiph"
+    ]
+  },
+  {
+    "package": "gettext-1.0",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/gettext-1.0/gettext.rb",
+        "sourceUrl": "https://ftpmirror.gnu.org/gnu/gettext/gettext-1.0.tar.gz",
+        "sourceSha256": "85d99b79c981a404874c02e0342176cf75c7698e2b51fe41031cf6526d974f1a"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/gettext-1.0/AUTHORS",
+      "ThirdPartyNotices/gettext-1.0/COPYING"
+    ]
+  },
+  {
+    "package": "glib-2.90.3",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/glib-2.90.3/glib.rb",
+        "sourceUrl": "https://download.gnome.org/sources/glib/2.90/glib-2.90.3.tar.xz",
+        "sourceSha256": "03210c169b2e5f122fd7e12070c7423f4fbf9139cecdeb9c6a11ef4d46773574"
+      }
+    ],
+    "notices": []
+  },
+  {
+    "package": "hamlib-4.7.2",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/hamlib-4.7.2/hamlib.rb",
+        "sourceUrl": "https://github.com/Hamlib/Hamlib/releases/download/4.7.2/hamlib-4.7.2.tar.gz",
+        "sourceSha256": "ae1fcf2dbc80ea0786ea8f047b09399c3f7737d1930442f61a031708ed33e88f"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/hamlib-4.7.2/AUTHORS",
+      "ThirdPartyNotices/hamlib-4.7.2/COPYING",
+      "ThirdPartyNotices/hamlib-4.7.2/COPYING.LIB",
+      "ThirdPartyNotices/hamlib-4.7.2/LICENSE",
+      "ThirdPartyNotices/hamlib-4.7.2/share/doc/hamlib/COPYING",
+      "ThirdPartyNotices/hamlib-4.7.2/share/doc/hamlib/COPYING.LIB",
+      "ThirdPartyNotices/hamlib-4.7.2/share/doc/hamlib/LICENSE"
+    ]
+  },
+  {
+    "package": "icu4c@79-79.1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/icu4c@79-79.1/icu4c@79.rb",
+        "sourceUrl": "https://github.com/unicode-org/icu/releases/download/release-79.1/icu4c-79.1-sources.tgz",
+        "sourceSha256": "06fa63ecb521048f8082f12ad988f6b678d90cbd88aafce24cbc94902b191d99"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/icu4c@79-79.1/LICENSE",
+      "ThirdPartyNotices/icu4c@79-79.1/license.html"
+    ]
+  },
+  {
+    "package": "jpeg-turbo-3.2.2",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/jpeg-turbo-3.2.2/jpeg-turbo.rb",
+        "sourceUrl": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2.tar.gz",
+        "sourceSha256": "6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/jpeg-turbo-3.2.2/LICENSE.md",
+      "ThirdPartyNotices/jpeg-turbo-3.2.2/share/doc/libjpeg-turbo/LICENSE.md"
+    ]
+  },
+  {
+    "package": "lame-4.1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/lame-4.1/lame.rb",
+        "sourceUrl": "https://downloads.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz",
+        "sourceSha256": "9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/lame-4.1/COPYING",
+      "ThirdPartyNotices/lame-4.1/LICENSE"
+    ]
+  },
+  {
+    "package": "libb2-0.98.1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/libb2-0.98.1/libb2.rb",
+        "sourceUrl": "https://github.com/BLAKE2/libb2/releases/download/v0.98.1/libb2-0.98.1.tar.gz",
+        "sourceSha256": "53626fddce753c454a3fea581cbbc7fe9bbcf0bc70416d48fdbbf5d87ef6c72e"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/libb2-0.98.1/COPYING"
+    ]
+  },
+  {
+    "package": "libogg-1.3.6",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/libogg-1.3.6/libogg.rb",
+        "sourceUrl": "https://ftp.osuosl.org/pub/xiph/releases/ogg/libogg-1.3.6.tar.gz",
+        "sourceSha256": "83e6704730683d004d20e21b8f7f55dcb3383cdf84c0daedf30bde175f774638"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/libogg-1.3.6/AUTHORS",
+      "ThirdPartyNotices/libogg-1.3.6/COPYING"
+    ]
+  },
+  {
+    "package": "libpng-1.6.59",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/libpng-1.6.59/libpng.rb",
+        "sourceUrl": "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.59/libpng-1.6.59.tar.xz",
+        "sourceSha256": "d80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/libpng-1.6.59/AUTHORS",
+      "ThirdPartyNotices/libpng-1.6.59/LICENSE"
+    ]
+  },
+  {
+    "package": "libsndfile-1.2.2_1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/libsndfile-1.2.2_1/libsndfile.rb",
+        "sourceUrl": "https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz",
+        "sourceSha256": "3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/libsndfile-1.2.2_1/AUTHORS",
+      "ThirdPartyNotices/libsndfile-1.2.2_1/COPYING"
+    ]
+  },
+  {
+    "package": "libtiff-4.7.2",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/libtiff-4.7.2/libtiff.rb",
+        "sourceUrl": "https://download.osgeo.org/libtiff/tiff-4.7.2.tar.gz",
+        "sourceSha256": "672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/libtiff-4.7.2/LICENSE.md",
+      "ThirdPartyNotices/libtiff-4.7.2/share/doc/tiff-4.7.2/LICENSE.md",
+      "ThirdPartyNotices/libtiff-4.7.2/share/doc/tiff-4.7.2/manual/_sources/project/license.rst.txt",
+      "ThirdPartyNotices/libtiff-4.7.2/share/doc/tiff-4.7.2/manual/project/license.html"
+    ]
+  },
+  {
+    "package": "libusb-1.0.30",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/libusb-1.0.30/libusb.rb",
+        "sourceUrl": "https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2",
+        "sourceSha256": "fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/libusb-1.0.30/AUTHORS",
+      "ThirdPartyNotices/libusb-1.0.30/COPYING"
+    ]
+  },
+  {
+    "package": "libvorbis-1.3.7",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/libvorbis-1.3.7/libvorbis.rb",
+        "sourceUrl": "https://ftp.osuosl.org/pub/xiph/releases/vorbis/libvorbis-1.3.7.tar.xz",
+        "sourceSha256": "b33cc4934322bcbf6efcbacf49e3ca01aadbea4114ec9589d1b1e9d20f72954b"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/libvorbis-1.3.7/AUTHORS",
+      "ThirdPartyNotices/libvorbis-1.3.7/COPYING"
+    ]
+  },
+  {
+    "package": "mpg123-1.34.1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/mpg123-1.34.1/mpg123.rb",
+        "sourceUrl": "https://www.mpg123.de/download/mpg123-1.34.1.tar.bz2",
+        "sourceSha256": "e96ff1978a60511fa2e23c06bcd056d81f57e2a11de7d3dcbbaca71975fcb0ad"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/mpg123-1.34.1/AUTHORS",
+      "ThirdPartyNotices/mpg123-1.34.1/COPYING"
+    ]
+  },
+  {
+    "package": "openssl@4-4.1.1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/openssl@4-4.1.1/openssl@4.rb",
+        "sourceUrl": "https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz",
+        "sourceSha256": "cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/openssl@4-4.1.1/AUTHORS.md",
+      "ThirdPartyNotices/openssl@4-4.1.1/LICENSE.txt"
+    ]
+  },
+  {
+    "package": "opus-1.6.1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/opus-1.6.1/opus.rb",
+        "sourceUrl": "https://ftp.osuosl.org/pub/xiph/releases/opus/opus-1.6.1.tar.gz",
+        "sourceSha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/opus-1.6.1/AUTHORS",
+      "ThirdPartyNotices/opus-1.6.1/COPYING"
+    ]
+  },
+  {
+    "package": "pcre2-10.50",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/pcre2-10.50/pcre2.rb",
+        "sourceUrl": "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.50/pcre2-10.50.tar.bz2",
+        "sourceSha256": "7fab184d17d8f24f52deb4eb3782af7484541913cbc75295c5d292b1cf9e1a1d"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/pcre2-10.50/AUTHORS.md",
+      "ThirdPartyNotices/pcre2-10.50/LICENCE.md",
+      "ThirdPartyNotices/pcre2-10.50/share/doc/pcre2/LICENCE.md"
+    ]
+  },
+  {
+    "package": "portaudio-19.7.0",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/portaudio-19.7.0/portaudio.rb",
+        "sourceUrl": "https://files.portaudio.com/archives/pa_stable_v190700_20210406.tgz",
+        "sourceSha256": "47efbf42c77c19a05d22e627d42873e991ec0c1357219c0d74ce6a2948cb2def"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/portaudio-19.7.0/LICENSE.txt"
+    ]
+  },
+  {
+    "package": "qtbase-6.12.1",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/qtbase-6.12.1/qtbase.rb",
+        "sourceUrl": "https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz",
+        "sourceSha256": "cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53"
+      }
+    ],
+    "notices": []
+  },
+  {
+    "package": "webp-1.6.0",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/webp-1.6.0/webp.rb",
+        "sourceUrl": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+        "sourceSha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/webp-1.6.0/AUTHORS",
+      "ThirdPartyNotices/webp-1.6.0/COPYING"
+    ]
+  },
+  {
+    "package": "wxwidgets-3.4.0",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/wxwidgets-3.4.0/wxwidgets.rb",
+        "sourceUrl": "https://github.com/wxWidgets/wxWidgets/releases/download/v3.4.0/wxWidgets-3.4.0.tar.bz2",
+        "sourceSha256": "e23668b201f7be4379db70006e307414657a1739300c3720f5915947533031f9"
+      }
+    ],
+    "notices": []
+  },
+  {
+    "package": "xz-5.8.5",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/xz-5.8.5/xz.rb",
+        "sourceUrl": "https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz",
+        "sourceSha256": "7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/xz-5.8.5/AUTHORS",
+      "ThirdPartyNotices/xz-5.8.5/COPYING",
+      "ThirdPartyNotices/xz-5.8.5/COPYING.0BSD",
+      "ThirdPartyNotices/xz-5.8.5/COPYING.GPLv2",
+      "ThirdPartyNotices/xz-5.8.5/COPYING.GPLv3",
+      "ThirdPartyNotices/xz-5.8.5/COPYING.LGPLv2.1",
+      "ThirdPartyNotices/xz-5.8.5/share/doc/xz/COPYING",
+      "ThirdPartyNotices/xz-5.8.5/share/doc/xz/COPYING.0BSD",
+      "ThirdPartyNotices/xz-5.8.5/share/doc/xz/COPYING.GPLv2"
+    ]
+  },
+  {
+    "package": "zstd-1.6.0",
+    "recipes": [
+      {
+        "file": "ThirdPartyNotices/zstd-1.6.0/zstd.rb",
+        "sourceUrl": "https://github.com/meta/zstd/archive/refs/tags/v1.6.0.tar.gz",
+        "sourceSha256": "289bb207935e5b4f241239f9832e665fa6b9636c3f87f479e125371e13842b8e"
+      }
+    ],
+    "notices": [
+      "ThirdPartyNotices/zstd-1.6.0/COPYING",
+      "ThirdPartyNotices/zstd-1.6.0/LICENSE"
+    ]
+  }
+]

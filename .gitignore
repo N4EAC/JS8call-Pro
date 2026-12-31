@@ -3,3 +3,10 @@ tags
 output
 docker/config/
 js8call.ini
+.DS_Store
+__pycache__/
+*.pyc
+/build*/
+/pro/build*/
+/pro/dist/
+/release-artifacts/

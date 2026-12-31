@@ -1,0 +1,8 @@
+;; Offline regression containment: loopback mocks only, no radio/service ports.
+(version 1)
+(allow default)
+(deny network*)
+(allow network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote ip "localhost:*"))
+(deny network-outbound (remote ip "localhost:60000") (remote ip "localhost:40001") (remote ip "localhost:50001"))
+(deny file-write* (subpath "/Applications") (subpath "/Library/Audio"))

@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "ui/Waterfall.h"
+#include <wx/dcbuffer.h>
+#include <wx/graphics.h>
+#include <algorithm>
+#include <wx/image.h>
+#include <cmath>
+#include <fstream>
+#include <sstream>
+
+namespace js8pro {
+Waterfall::Waterfall(wxWindow* parent, std::function<void(int)> selectOffset)
+    : wxPanel(parent, wxID_ANY,wxDefaultPosition,wxDefaultSize,wxWANTS_CHARS), selectOffset_(std::move(selectOffset)) {
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
+    SetMinSize(FromDIP(wxSize(400, 140)));
+    SetToolTip("Click to select the audio offset. Spectrum and waterfall use the selected audio input or recorded WAV.");
+    Bind(wxEVT_PAINT, &Waterfall::paint, this);
+    Bind(wxEVT_SIZE, [this](wxSizeEvent& e) { Refresh(); e.Skip(); });
+    Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) {
+        SetFocus();
+        const int left = FromDIP(52), width = GetClientSize().x - left - FromDIP(14);
+        if (width > 0) selectOffset_(std::clamp(startHz_ + (e.GetX() - left) * (visibleEnd()-startHz_) / width, startHz_, visibleEnd()));
+    });
+    loadPalette({});
+}
+void Waterfall::setDisplay(const UiPreferences& p){startHz_=std::clamp(p.waterfallStart,0,4900);endHz_=std::clamp(p.waterfallEnd,startHz_+100,5000);average_=std::clamp(p.waterfallAverage,1,50);spectrumPercent_=std::clamp(p.spectrumPercent,10,80);gainDb_=p.waterfallGain;zero_=p.waterfallZero;lineGain_=p.spectrumGain;lineZero_=p.spectrumZero;lineMode_=p.spectrumMode;smoothing_=std::clamp(p.spectrumSmoothing,1,7);bpp_=std::clamp(p.binsPerPixel,0,1000);if(flatten_.live()!=p.flatten){flatten_(p.flatten);clearData();}Refresh();}
+int Waterfall::frequencyAt(int x) const{const int width=GetClientSize().x-FromDIP(66);return width>0?std::clamp(startHz_+(x-FromDIP(52))*(visibleEnd()-startHz_)/width,startHz_,visibleEnd()):startHz_;}
+int Waterfall::visibleEnd() const{if(!bpp_)return endHz_;const float bin=history_.empty()?12000.0f/4096:history_.front().binHz;return std::clamp(int(startHz_+(GetClientSize().x-FromDIP(66))*bin*bpp_),startHz_+100,5000);}
+std::string Waterfall::paletteText() const{std::string out;for(const auto c:colours_)out+=std::to_string(c.r)+" "+std::to_string(c.g)+" "+std::to_string(c.b)+"\n";return out;}
+bool Waterfall::setPaletteText(const std::string& text){std::istringstream input(text);std::string line;std::vector<Rgb> colors;while(std::getline(input,line)){if(line.empty())continue;std::replace(line.begin(),line.end(),';',' ');std::istringstream row(line);int r,g,b;if(!(row>>r>>g>>b)||r<0||r>255||g<0||g>255||b<0||b>255||colors.size()>=4096)return false;colors.push_back({static_cast<unsigned char>(r),static_cast<unsigned char>(g),static_cast<unsigned char>(b)});}if(colors.size()<2)return false;colours_=std::move(colors);Refresh();return true;}
+bool Waterfall::loadPalette(const std::string& path){if(path.empty())return setPaletteText("0 0 10\n0 8 82\n0 49 220\n0 190 240\n65 244 170\n248 242 30\n255 87 25\n");std::ifstream file(path);if(!file)return false;std::ostringstream data;data<<file.rdbuf();return setPaletteText(data.str());}
+void Waterfall::setSelection(int offset, bool filter, int width) {
+    offset_ = offset; filter_ = filter; width_ = width; Refresh();
+}
+void Waterfall::append(SpectrumFrame frame) {
+    if(!history_.empty()&&(history_.front().transmitted!=frame.transmitted||history_.front().originHz!=frame.originHz)){raw_.clear();cumulative_.clear();cumulativeCount_=0;}
+    if(cumulative_.size()!=frame.db.size()){cumulative_.assign(frame.db.size(),0);cumulativeCount_=0;}++cumulativeCount_;for(std::size_t i=0;i<frame.db.size();++i)cumulative_[i]+=std::pow(10.0f,frame.db[i]/10);
+    raw_.push_front(frame.db);while(raw_.size()>static_cast<std::size_t>(average_))raw_.pop_back();
+    if(raw_.size()>1)for(std::size_t i=0;i<frame.db.size();++i){double power=0;for(const auto& row:raw_)if(i<row.size())power+=std::pow(10.0,row[i]/10);frame.db[i]=10*std::log10(std::max(power/raw_.size(),1e-12));}
+    if(flatten_.live()){flatten_(frame.db.data(),frame.db.size());for(auto& value:frame.db)value-=90;}
+    history_.push_front(std::move(frame));
+    if (history_.size() > 512) history_.pop_back();
+    Refresh(false);
+}
+void Waterfall::paint(wxPaintEvent&) {
+    wxBufferedPaintDC dc(this);
+    dc.SetBackground(*wxBLACK_BRUSH); dc.Clear();
+    const auto size = GetClientSize();const int endHz=visibleEnd();
+    const int left = FromDIP(52), right = size.x - FromDIP(14);
+    const int top = FromDIP(12), bottom = size.y - FromDIP(30);
+    const int spectrumBottom = top + (bottom - top) * spectrumPercent_ / 100;
+    if (right <= left || bottom <= top) return;
+    const auto xAt = [&](int hz) { return left + (hz - startHz_) * (right - left) / (endHz-startHz_); };
+    dc.SetFont(GetFont()); dc.SetTextForeground(wxColour(177, 185, 194));
+    dc.SetBrush(wxBrush(wxColour(5, 18, 63))); dc.SetPen(*wxTRANSPARENT_PEN);
+    dc.DrawRectangle(left, spectrumBottom + 1, right - left, bottom - spectrumBottom);
+    if (!history_.empty()) {
+        const int width = right-left, height = bottom-spectrumBottom;
+        const auto sample = [&](const SpectrumFrame& frame, int x) {
+            const float hz = startHz_ + x*float(endHz-startHz_)/width;
+            const float bin = (hz-frame.originHz)/frame.binHz;
+            if(bin<0)return -120.0f;
+            const auto lo = static_cast<std::size_t>(std::max(0.0f, std::floor(bin)));
+            if (lo+1 >= frame.db.size()) return -120.0f;
+            return std::lerp(frame.db[lo], frame.db[lo+1], bin-lo);
+        };
+        wxImage image(width, height);
+        auto* pixels = image.GetData();
+        for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
+            const float value = y < static_cast<int>(history_.size()) ? sample(history_[y],x) : -120;
+            const float position = std::clamp((value+110-zero_)/100*std::pow(10.0f,gainDb_/50.0f),0.0f,1.0f)*(colours_.size()-1);
+            const int index = std::min(static_cast<int>(colours_.size()-2),static_cast<int>(position));
+            const float fraction = position-index;
+            const auto a=colours_[index],b=colours_[index+1];const unsigned char from[]{a.r,a.g,a.b},to[]{b.r,b.g,b.b};
+            for (int channel=0;channel<3;++channel)pixels[(y*width+x)*3+channel] = static_cast<unsigned char>(std::lerp(float(from[channel]),float(to[channel]),fraction));
+        }
+        dc.DrawBitmap(wxBitmap(image), left, spectrumBottom+1);
+        dc.SetPen(wxPen(wxColour(255,83,87),FromDIP(2)));
+        for(int y=0;y<height&&y<static_cast<int>(history_.size());++y)if(history_[y].transmitted)dc.DrawLine(left,spectrumBottom+1+y,left+FromDIP(3),spectrumBottom+1+y);
+        dc.SetPen(wxPen(history_.front().transmitted?wxColour(255,83,87):wxColour(147,227,77), FromDIP(1)));
+        SpectrumFrame current=history_.front();if(!raw_.empty()&&!flatten_.live())current.db=raw_.front();
+        wxPoint previous;
+        for (int x=0;x<width;++x) {
+            float db=sample(history_.front(),x);if(lineMode_==1&&cumulativeCount_){const auto bin=std::min<std::size_t>(cumulative_.size()-1,std::max(0,int((startHz_+x*float(endHz-startHz_)/width-history_.front().originHz)/history_.front().binHz)));db=10*std::log10(std::max(cumulative_[bin]/cumulativeCount_,1e-12f));}else if(lineMode_==0&&!raw_.empty()){db=sample(current,x);}if(lineMode_==2&&smoothing_>1){double power=0;for(int n=-smoothing_/2;n<=smoothing_/2;++n)power+=std::pow(10.,sample(history_.front(),std::clamp(x+n,0,width-1))/10);db=10*std::log10(std::max(power/(2*(smoothing_/2)+1),1e-12));}db=std::clamp((db+lineZero_)*std::pow(10.0f,-lineGain_/50.0f),-110.0f,0.0f);
+            const wxPoint point(left+x, top+static_cast<int>(-db/110*(spectrumBottom-top)));
+            if (x) dc.DrawLine(previous,point); previous = point;
+        }
+    }
+    if(!history_.empty()&&history_.front().transmitted){dc.SetTextForeground(wxColour(255,115,118));dc.DrawText("TX AUDIO · LOCAL",left+FromDIP(5),top+FromDIP(2));dc.SetTextForeground(wxColour(177,185,194));}
+    const int step=endHz-startHz_<=500?100:500;
+    for (int hz = (startHz_/step+1)*step; hz < endHz; hz += step) {
+        const int x = xAt(hz);
+        dc.SetPen(wxPen(wxColour(18, 34, 68)));
+        dc.DrawLine(x, spectrumBottom + 1, x, bottom);
+        dc.SetPen(wxPen(wxColour(178, 187, 200)));
+        dc.DrawLine(x, bottom, x, bottom + FromDIP(5));
+        dc.DrawText(wxString::Format("%d", hz), x - FromDIP(14), bottom + FromDIP(9));
+    }
+    dc.DrawText("Hz", right - FromDIP(10), bottom + FromDIP(9));
+    dc.DrawText("dB", FromDIP(5), top + FromDIP(12));
+    for (int i = 0; i < 4; ++i) {
+        const int y = top + i * (spectrumBottom - top) / 3;
+        const auto tick = wxString::Format("%d", -i * 30);
+        dc.DrawText(tick, left - FromDIP(7) - dc.GetTextExtent(tick).x, y - FromDIP(6));
+    }
+    dc.SetPen(wxPen(wxColour(90, 104, 128)));
+    dc.DrawLine(left, spectrumBottom, right, spectrumBottom);
+    for(const auto& mark:marks_)if(mark.offsetHz>=startHz_&&mark.offsetHz<=endHz){dc.SetPen(wxPen(mark.decoded?wxColour(245,73,81):mark.score<10?wxColour(15,132,148):mark.score<=15?wxColour(87,222,236):wxColour(240,244,248),FromDIP(2)));dc.DrawLine(xAt(mark.offsetHz),spectrumBottom-FromDIP(4),xAt(std::min(endHz,mark.offsetHz+mode(mark.speed).bandwidthHz)),spectrumBottom-FromDIP(4));}
+    if (filter_) {
+        dc.SetBrush(*wxTRANSPARENT_BRUSH);
+        dc.SetPen(wxPen(wxColour(87,137,179)));
+        const int lo = xAt(std::max(startHz_, filterCenter_ - width_ / 2));
+        const int hi = xAt(std::min(endHz, filterCenter_ + width_ / 2));
+        if (hi > lo){if(filterOpacity_){std::unique_ptr<wxGraphicsContext> graphics(wxGraphicsContext::Create(dc));if(graphics){graphics->SetPen(*wxTRANSPARENT_PEN);graphics->SetBrush(wxBrush(wxColour(87,137,179,std::clamp(filterOpacity_,0,100)*255/100)));graphics->DrawRectangle(lo,top,hi-lo,bottom-top);}}dc.SetBrush(*wxTRANSPARENT_BRUSH);dc.SetPen(wxPen(wxColour(87,137,179)));dc.DrawRectangle(lo, top, hi - lo, bottom - top);}
+    }
+    if (offset_ >= startHz_ && offset_ <= endHz) {
+        dc.SetPen(wxPen(wxColour(229, 213, 62), FromDIP(1)));
+        dc.DrawLine(xAt(offset_), top, xAt(offset_), bottom);
+        const auto text = wxString::Format("%d", offset_);
+        const auto extent = dc.GetTextExtent(text);
+        wxRect badge(xAt(offset_) - extent.x / 2 - FromDIP(5), bottom + FromDIP(5), extent.x + FromDIP(10), extent.y + FromDIP(2));
+        dc.SetBrush(*wxBLACK_BRUSH); dc.DrawRoundedRectangle(badge, FromDIP(2));
+        dc.SetTextForeground(wxColour(239, 224, 87)); dc.DrawLabel(text, badge, wxALIGN_CENTER);
+    }
+    const wxString label = history_.empty() ? "No audio input connected" : "";
+    const auto text = dc.GetTextExtent(label);
+    dc.SetTextForeground(wxColour(168, 186, 203));
+    dc.DrawText(label, left + (right - left - text.x) / 2,
+        spectrumBottom + (bottom - spectrumBottom - text.y) / 2);
+}
+}

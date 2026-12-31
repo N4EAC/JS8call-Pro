@@ -1,0 +1,194 @@
+{
+  "version": "0.21.5",
+  "release": "BETA 1",
+  "cleanSourceBuild": "Debug: passed",
+  "cleanSourceOfflineRegressions": {
+    "passed": 25,
+    "failed": 0,
+    "seconds": 278.16,
+    "tests": [
+      {
+        "number": 1,
+        "name": "live-tx-tune-gain",
+        "result": "passed",
+        "seconds": 6.81
+      },
+      {
+        "number": 2,
+        "name": "aether-compatible-playback-emulator",
+        "result": "passed",
+        "seconds": 13.45
+      },
+      {
+        "number": 3,
+        "name": "tci-write-priority-cancellation",
+        "result": "passed",
+        "seconds": 0.0
+      },
+      {
+        "number": 4,
+        "name": "tci-tx-burst-pcm-continuity",
+        "result": "passed",
+        "seconds": 0.01
+      },
+      {
+        "number": 5,
+        "name": "messaging-soak-contract",
+        "result": "passed",
+        "seconds": 2.05
+      },
+      {
+        "number": 6,
+        "name": "repeated-fault-and-connection-recovery",
+        "result": "passed",
+        "seconds": 2.59
+      },
+      {
+        "number": 7,
+        "name": "controls-settings-shortcuts-audio-permissions",
+        "result": "passed",
+        "seconds": 0.15
+      },
+      {
+        "number": 8,
+        "name": "upstream-import-and-band-hopping",
+        "result": "passed",
+        "seconds": 0.15
+      },
+      {
+        "number": 9,
+        "name": "upstream-api-contract",
+        "result": "passed",
+        "seconds": 0.89
+      },
+      {
+        "number": 10,
+        "name": "upstream-reporting-contract",
+        "result": "passed",
+        "seconds": 5.22
+      },
+      {
+        "number": 11,
+        "name": "messaging-workflows",
+        "result": "passed",
+        "seconds": 0.26
+      },
+      {
+        "number": 12,
+        "name": "upstream-inbox-parity",
+        "result": "passed",
+        "seconds": 0.04
+      },
+      {
+        "number": 13,
+        "name": "upstream-commander-contract",
+        "result": "passed",
+        "seconds": 4.07
+      },
+      {
+        "number": 14,
+        "name": "tci-network-audio-contract",
+        "result": "passed",
+        "seconds": 70.79
+      },
+      {
+        "number": 15,
+        "name": "audio-ptt-sequencing",
+        "result": "passed",
+        "seconds": 80.45
+      },
+      {
+        "number": 16,
+        "name": "rig-cat-ptt-contract",
+        "result": "passed",
+        "seconds": 4.87
+      },
+      {
+        "number": 17,
+        "name": "station-contract",
+        "result": "passed",
+        "seconds": 0.06
+      },
+      {
+        "number": 18,
+        "name": "realtime-recorded-audio",
+        "result": "passed",
+        "seconds": 15.91
+      },
+      {
+        "number": 19,
+        "name": "audio-message-theme-contract",
+        "result": "passed",
+        "seconds": 4.21
+      },
+      {
+        "number": 20,
+        "name": "decoder-finite-confidence-contract",
+        "result": "passed",
+        "seconds": 0.04
+      },
+      {
+        "number": 21,
+        "name": "enhanced-decoder-contract",
+        "result": "passed",
+        "seconds": 44.55
+      },
+      {
+        "number": 22,
+        "name": "improved-dictionary-length-contract",
+        "result": "passed",
+        "seconds": 1.89
+      },
+      {
+        "number": 23,
+        "name": "improved-dictionary-wire-contract",
+        "result": "passed",
+        "seconds": 0.39
+      },
+      {
+        "number": 24,
+        "name": "upstream-encoder-parity",
+        "result": "passed",
+        "seconds": 2.53
+      },
+      {
+        "number": 25,
+        "name": "recorded-modem-parity",
+        "result": "passed",
+        "seconds": 16.76
+      }
+    ]
+  },
+  "reviewedUiRegressions": {
+    "passed": 25,
+    "failed": 0
+  },
+  "reviewedUiSanitizers": {
+    "passed": 25,
+    "failed": 0,
+    "ASAN_OPTIONS": "detect_leaks=0",
+    "sanitizers": [
+      "address",
+      "undefined"
+    ]
+  },
+  "nativeUiSmoke": {
+    "dark": "passed",
+    "light": "passed"
+  },
+  "distribution": {
+    "strictDeepSignatureAfterZipExtraction": "passed",
+    "machineCodeMatchesTestedUiBuild": true
+  },
+  "containment": {
+    "network": "loopback mock/emulator sockets only",
+    "blockedRadioPorts": [
+      40001,
+      50001,
+      60000
+    ],
+    "realRadioConnected": false,
+    "transmitted": false
+  },
+  "knownBuildLimitation": "Optimized Release reporting pimpl<SpotClient::impl> destructor link failure; use Debug."
+}

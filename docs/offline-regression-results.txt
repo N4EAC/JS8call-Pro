@@ -1,0 +1,55 @@
+Test project ${BUILD_DIR}
+      Start  1: live-tx-tune-gain
+ 1/25 Test  #1: live-tx-tune-gain ...............................   Passed    6.81 sec
+      Start  2: aether-compatible-playback-emulator
+ 2/25 Test  #2: aether-compatible-playback-emulator .............   Passed   13.45 sec
+      Start  3: tci-write-priority-cancellation
+ 3/25 Test  #3: tci-write-priority-cancellation .................   Passed    0.00 sec
+      Start  4: tci-tx-burst-pcm-continuity
+ 4/25 Test  #4: tci-tx-burst-pcm-continuity .....................   Passed    0.01 sec
+      Start  5: messaging-soak-contract
+ 5/25 Test  #5: messaging-soak-contract .........................   Passed    2.05 sec
+      Start  6: repeated-fault-and-connection-recovery
+ 6/25 Test  #6: repeated-fault-and-connection-recovery ..........   Passed    2.59 sec
+      Start  7: controls-settings-shortcuts-audio-permissions
+ 7/25 Test  #7: controls-settings-shortcuts-audio-permissions ...   Passed    0.15 sec
+      Start  8: upstream-import-and-band-hopping
+ 8/25 Test  #8: upstream-import-and-band-hopping ................   Passed    0.15 sec
+      Start  9: upstream-api-contract
+ 9/25 Test  #9: upstream-api-contract ...........................   Passed    0.89 sec
+      Start 10: upstream-reporting-contract
+10/25 Test #10: upstream-reporting-contract .....................   Passed    5.22 sec
+      Start 11: messaging-workflows
+11/25 Test #11: messaging-workflows .............................   Passed    0.26 sec
+      Start 12: upstream-inbox-parity
+12/25 Test #12: upstream-inbox-parity ...........................   Passed    0.04 sec
+      Start 13: upstream-commander-contract
+13/25 Test #13: upstream-commander-contract .....................   Passed    4.07 sec
+      Start 14: tci-network-audio-contract
+14/25 Test #14: tci-network-audio-contract ......................   Passed   70.79 sec
+      Start 15: audio-ptt-sequencing
+15/25 Test #15: audio-ptt-sequencing ............................   Passed   80.45 sec
+      Start 16: rig-cat-ptt-contract
+16/25 Test #16: rig-cat-ptt-contract ............................   Passed    4.87 sec
+      Start 17: station-contract
+17/25 Test #17: station-contract ................................   Passed    0.06 sec
+      Start 18: realtime-recorded-audio
+18/25 Test #18: realtime-recorded-audio .........................   Passed   15.91 sec
+      Start 19: audio-message-theme-contract
+19/25 Test #19: audio-message-theme-contract ....................   Passed    4.21 sec
+      Start 20: decoder-finite-confidence-contract
+20/25 Test #20: decoder-finite-confidence-contract ..............   Passed    0.04 sec
+      Start 21: enhanced-decoder-contract
+21/25 Test #21: enhanced-decoder-contract .......................   Passed   44.55 sec
+      Start 22: improved-dictionary-length-contract
+22/25 Test #22: improved-dictionary-length-contract .............   Passed    1.89 sec
+      Start 23: improved-dictionary-wire-contract
+23/25 Test #23: improved-dictionary-wire-contract ...............   Passed    0.39 sec
+      Start 24: upstream-encoder-parity
+24/25 Test #24: upstream-encoder-parity .........................   Passed    2.53 sec
+      Start 25: recorded-modem-parity
+25/25 Test #25: recorded-modem-parity ...........................   Passed   16.76 sec
+
+100% tests passed out of 25
+
+Total Test time (real) = 278.16 sec

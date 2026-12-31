@@ -1,0 +1,20 @@
+{
+  "repository": "https://github.com/JS8Call-improved/JS8Call-improved",
+  "commit": "537e40595b96b817c6a3d9b9def345da3887edc0",
+  "files": {
+    "JS8_Mode/JS8.cpp": "5558b7e3969036561743d0ed7c43f46307fb7925e496f702dfd09d31de4b3073",
+    "JS8_Mode/JS8.h": "ec0bdbb0e59d467d3025be6b477d34e1949802798a87d76d1069b3140e919ec9",
+    "JS8_Mode/FrequencyTracker.h": "42e8f0bf9806d4c0a2573d2a87dee11382fc59288de449de334ed6d96473e132",
+    "JS8_Mode/bp_math.h": "1cb9c3a0b290d15820fc3e6fd32f11b5db51e449c521b40d23a187529438f92c",
+    "JS8_Mode/coherent_likelihood.h": "2417018b440f79b7513a5097aecabb189a9b0456aee65837c003f4a0fac4aa83",
+    "JS8_Mode/whitening_processor.h": "9fb642ce0405065820a01d4c08ffb173bdb71cadcccb9adea6085ccbeb7dd16e",
+    "JS8_Mode/decoder_aided_redemod.h": "e46a85fce94fef128a6bb564174164ce073f1a7e1e400697600347cacd594a7f",
+    "JS8_Mode/ldpc_feedback.h": "26a241a40749630469e16e5c8758b0e1efc471919b54af1afd8d497832ef584d",
+    "JS8_Mode/optional_work.h": "4c612dfc91a0b4f80598a06baced7c80af64d65bb691d7bf2012a4f3982a6e68",
+    "JS8_Mode/soft_combiner.h": "af57daea1854409c9bf2274f95d77cc36e6431fd50322ea07788ff481b6bab63",
+    "JS8_Mode/sic_refinement.h": "92f8608be46e19335deb1a1204ddeab110ab0af0c93040c8c979b794ddf5155c",
+    "JS8_Include/commons.h": "99385a0965aa9de9c218a860b2a7e32b5e2ec6ea22db4cebe8530a67c0c89e3c",
+    "LICENSE": "af01e01a85739cd52a69a6e2d3bc9fc4f7bd3a57002a697d97861b9b41fe11d0",
+    "JS8_Mode/FrequencyTracker.cpp": "d7054541dafdc93d54c04461b80d616210a90256b743a160d75622cb060dc1ae"
+  }
+}
