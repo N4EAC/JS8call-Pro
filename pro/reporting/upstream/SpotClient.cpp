@@ -164,6 +164,9 @@ SpotClient::SpotClient(QString const & name,
   , m_      {name, port, version, this}
 {}
 
+// Instantiate pimpl destruction where impl and pimpl_impl.hpp are visible.
+SpotClient::~SpotClient() = default;
+
 void
 SpotClient::start()
 {

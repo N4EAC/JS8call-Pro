@@ -4,7 +4,7 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.1)
 
 ## Included
 
@@ -20,7 +20,7 @@ CW identification remains inactive. New profiles start with CAT disconnected, RX
 
 ## Download and install
 
-The BETA 1 download is **macOS Apple Silicon (arm64)**, with a declared minimum OS of **macOS 27.3**. It is a local development build with an **ad-hoc signature**, without Developer ID signing or notarization. Intel Mac, earlier macOS, Windows and Linux binaries are not provided. Source builds on other systems remain unverified.
+The BETA 1 download is **macOS Apple Silicon (arm64)**, with a declared minimum OS of **macOS 27.3**. It is an optimized **Release** build with an **ad-hoc signature**, without Developer ID signing or notarization. Intel Mac, earlier macOS, Windows and Linux binaries are not provided. Source builds on other systems remain unverified.
 
 Download the ZIP and SHA256SUMS from the release, verify the checksum, extract **JS8call Pro.app**, and copy it into Applications. Quit an older Pro before replacing it. Replacing the bundle does not remove its separately stored settings/history; back up your profile before beta use. No other radio program is required to be replaced or modified. Gatekeeper may block the unsigned-developer download; consult [Apple's per-app opening guidance](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
 

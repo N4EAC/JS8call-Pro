@@ -21,8 +21,10 @@ The local UI installation preserved the saved settings byte-for-byte, including 
 
 The downloadable development app is arm64, declares macOS 27.3 as its minimum and is ad-hoc signed, without notarization. It is not a universal or older-macOS build. Root upstream sources are retained for the native Pro build and reference tests; the upstream Qt GUI is not the Pro UI.
 
-The tested build configuration is Debug. A fresh optimized Release build exposed an unresolved reporting `pimpl<SpotClient::impl>` destructor at link time; it is recorded as a build limitation rather than changing transport/reporting source in this UI-only release.
+The optimized Release linker issue is resolved in revision `v0.21.5-beta.1.1`. SpotClient now defines destruction out of line where its private implementation and pimpl template definitions are visible. Reporting formats, scheduling, UI, audio and TCI behavior are unchanged. The reporting regression also checks QObject-owner cleanup of the client and private implementation without starting that fixture's network activity.
 
-The release packager removes duplicate assets from Contents/MacOS only after verifying identical copies under Resources. This avoids extended-attribute-dependent resource signatures; the extracted ZIP passed strict deep signature verification. Runtime UI/transport source is unchanged by this packaging fix.
+The release packager removes duplicate assets from Contents/MacOS only after verifying identical copies under Resources. This avoids extended-attribute-dependent resource signatures; the extracted ZIP passed strict deep signature verification. UI and transport source remain unchanged.
 
-The clean exported Debug source also passed all 25/25 tests in a separate contained offline run (278.16 seconds). See [machine-readable results](validation.json) and [CTest output](offline-regression-results.txt).
+The updated source passed **25/25 optimized Release** tests (88.48s), **25/25 Debug** tests (79.34s) and **25/25 ASan/UBSan** tests (178.68s; leak detection disabled). See [machine-readable results](validation.json), [Release output](offline-regression-results.txt), [Debug output](debug-regression-results.txt) and [sanitizer output](sanitizer-regression-results.txt).
+
+This update publishes an optimized Release download; it does not replace or launch the installed app. Saved profile hashes and the installed executable hash remained unchanged. Panel/layout code is unchanged and CW ID remains inactive. The original `v0.21.5-beta.1` source tag is retained; the same BETA 1 prerelease is updated to revision `v0.21.5-beta.1.1`.

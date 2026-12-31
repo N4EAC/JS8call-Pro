@@ -1,0 +1,55 @@
+Test project ${WORKSPACE}/pro/build
+      Start 21: enhanced-decoder-contract
+      Start 14: tci-network-audio-contract
+      Start 15: audio-ptt-sequencing
+      Start 18: realtime-recorded-audio
+ 1/25 Test #18: realtime-recorded-audio .........................   Passed   15.67 sec
+      Start 25: recorded-modem-parity
+ 2/25 Test #25: recorded-modem-parity ...........................   Passed   16.90 sec
+      Start  2: aether-compatible-playback-emulator
+ 3/25 Test #21: enhanced-decoder-contract .......................   Passed   42.86 sec
+      Start  1: live-tx-tune-gain
+ 4/25 Test  #2: aether-compatible-playback-emulator .............   Passed   13.48 sec
+      Start 10: upstream-reporting-contract
+ 5/25 Test  #1: live-tx-tune-gain ...............................   Passed    6.31 sec
+      Start 16: rig-cat-ptt-contract
+ 6/25 Test #10: upstream-reporting-contract .....................   Passed    5.39 sec
+      Start 13: upstream-commander-contract
+ 7/25 Test #16: rig-cat-ptt-contract ............................   Passed    4.66 sec
+      Start  6: repeated-fault-and-connection-recovery
+ 8/25 Test #13: upstream-commander-contract .....................   Passed    4.12 sec
+      Start 24: upstream-encoder-parity
+ 9/25 Test  #6: repeated-fault-and-connection-recovery ..........   Passed    2.62 sec
+      Start  5: messaging-soak-contract
+10/25 Test #24: upstream-encoder-parity .........................   Passed    2.49 sec
+      Start 22: improved-dictionary-length-contract
+11/25 Test  #5: messaging-soak-contract .........................   Passed    2.04 sec
+      Start 19: audio-message-theme-contract
+12/25 Test #22: improved-dictionary-length-contract .............   Passed    1.74 sec
+      Start  9: upstream-api-contract
+13/25 Test  #9: upstream-api-contract ...........................   Passed    0.95 sec
+      Start  7: controls-settings-shortcuts-audio-permissions
+14/25 Test  #7: controls-settings-shortcuts-audio-permissions ...   Passed    0.16 sec
+      Start 11: messaging-workflows
+15/25 Test #11: messaging-workflows .............................   Passed    0.25 sec
+      Start 12: upstream-inbox-parity
+16/25 Test #12: upstream-inbox-parity ...........................   Passed    0.04 sec
+      Start  8: upstream-import-and-band-hopping
+17/25 Test  #8: upstream-import-and-band-hopping ................   Passed    0.14 sec
+      Start 23: improved-dictionary-wire-contract
+18/25 Test #23: improved-dictionary-wire-contract ...............   Passed    0.12 sec
+      Start 17: station-contract
+19/25 Test #17: station-contract ................................   Passed    0.01 sec
+      Start  4: tci-tx-burst-pcm-continuity
+20/25 Test  #4: tci-tx-burst-pcm-continuity .....................   Passed    0.02 sec
+      Start 20: decoder-finite-confidence-contract
+21/25 Test #20: decoder-finite-confidence-contract ..............   Passed    0.01 sec
+      Start  3: tci-write-priority-cancellation
+22/25 Test  #3: tci-write-priority-cancellation .................   Passed    0.00 sec
+23/25 Test #19: audio-message-theme-contract ....................   Passed    4.12 sec
+24/25 Test #14: tci-network-audio-contract ......................   Passed   67.83 sec
+25/25 Test #15: audio-ptt-sequencing ............................   Passed   79.34 sec
+
+100% tests passed out of 25
+
+Total Test time (real) =  79.34 sec

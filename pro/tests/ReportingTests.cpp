@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "reporting/Reporting.h"
+#include "reporting/upstream/SpotClient.h"
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <boost/asio.hpp>
 #include <iostream>
 #include <thread>
@@ -14,7 +16,17 @@ void require(bool b,const char* why){if(!b){std::cerr<<why<<'\n';std::exit(1);}}
 template<class F>void until(F f,const char* why){const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(6);bool ready=false;while(!(ready=f())&&std::chrono::steady_clock::now()<end)std::this_thread::sleep_for(std::chrono::milliseconds(20));require(ready,why);}
 std::vector<std::string> drain(udp::socket& socket){std::vector<std::string> out;while(socket.available()){std::array<char,65536>b;udp::endpoint sender;const auto n=socket.receive_from(asio::buffer(b),sender);out.emplace_back(b.data(),n);}return out;}
 int main(int argc,char** argv){
-    QCoreApplication app(argc,argv);asio::io_context io;udp::socket psk(io,{asio::ip::address_v4::loopback(),0}),spot(io,{asio::ip::address_v4::loopback(),0}),n1mm(io,{asio::ip::address_v4::loopback(),0});
+    QCoreApplication app(argc,argv);
+    QPointer<SpotClient> clientLifetime;QPointer<QObject> implementationLifetime;
+    {
+        QObject owner;
+        clientLifetime=new SpotClient("127.0.0.1",0,"offline-lifetime-check",&owner);
+        require(clientLifetime->children().size()==1,"SpotClient implementation was not constructed");
+        implementationLifetime=clientLifetime->children().front();
+        // Do not start the client: this lifetime check performs no networking.
+    }
+    require(clientLifetime.isNull()&&implementationLifetime.isNull(),"SpotClient owner destruction did not release the client and implementation");
+    asio::io_context io;udp::socket psk(io,{asio::ip::address_v4::loopback(),0}),spot(io,{asio::ip::address_v4::loopback(),0}),n1mm(io,{asio::ip::address_v4::loopback(),0});
     tcp::acceptor n3server(io,{asio::ip::address_v4::loopback(),0});std::mutex mutex;std::string logged;
     std::jthread n3([&]{tcp::socket client(io);n3server.accept(client);std::array<char,8192>b;boost::system::error_code error;while(!error){const auto n=client.read_some(asio::buffer(b),error);if(n){std::lock_guard lock(mutex);logged.append(b.data(),n);}}});
     ReportingService service;ReportingSettings cfg;cfg.enabled=cfg.psk=cfg.js8=true;cfg.aprs=false;cfg.pskHost=cfg.js8Host="127.0.0.1";cfg.pskPort=psk.local_endpoint().port();cfg.js8Port=spot.local_endpoint().port();cfg.n1mm=cfg.n3fjp=true;cfg.n1mmPort=n1mm.local_endpoint().port();cfg.n3fjpPort=n3server.local_endpoint().port();cfg.block={"W9XYZ"};service.configure(cfg,{"K1ABC","EM73","DIPOLE","READY"});

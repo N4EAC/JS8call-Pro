@@ -6,7 +6,7 @@ Example dependencies with Homebrew (review the packages for your system):
 
 ```sh
 brew install cmake ninja wxwidgets boost fftw portaudio libsndfile sqlite hamlib pkgconf qtbase
-cmake -S pro -B pro/build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+cmake -S pro -B pro/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase)"
 cmake --build pro/build --parallel 4
 ctest --test-dir pro/build --output-on-failure
@@ -22,4 +22,4 @@ The destination must not exist. Packaging copies local non-system dependencies, 
 
 The Linux/Windows build paths and Windows OmniRig support are source-level integrations and have not been validated for this beta. Omit the Homebrew prefix on those systems and supply appropriate development packages/toolchains.
 
-BETA 1 uses the validated Debug configuration. A clean optimized Release build currently fails linking the upstream reporting `pimpl<SpotClient::impl>` destructor; that configuration is not supported in this beta.
+BETA 1 revision `v0.21.5-beta.1.1` uses the optimized Release configuration. SpotClient destruction is defined out of line, where its private implementation and template definitions are available; the earlier optimized-link failure is resolved. Debug remains supported.

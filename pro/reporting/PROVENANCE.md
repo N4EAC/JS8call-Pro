@@ -11,3 +11,5 @@ Baseline: `js8call/js8call` commit `a7ff1be0b389d287fdc56e2ea0d06962aa68127d`. O
 `core/upstream/Geodesic.*` preserve root geodesic calculations. The accompanying Maidenhead header omits its Qt GUI validator wrapper, retaining the parsing/data needed by those calculations. `core/Frequency.cpp` derives its RF-to-ADIF band bounds from root `Bands.cpp`. All root `.pal` resources and `eclipse.txt` are packaged without changes. Display flattening compiles root `Flatten.cpp` directly.
 
 Tests contact loopback mock endpoints only. Internet reporting and physical radio interoperability remain separate acceptance work. See [current status](../../docs/js8call-pro/PARITY.md), root COPYING and retained source notices.
+
+BETA 1 optimized-build correction defines SpotClient destruction out of line after its private implementation. This ensures pimpl destruction is instantiated in the correct translation unit under optimization; reporting serialization and network behavior are unchanged. ReportingTests checks QObject-owner cleanup of both the client and implementation without starting networking for that lifetime fixture.

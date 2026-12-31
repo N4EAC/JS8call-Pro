@@ -16,6 +16,8 @@ public:
              QString const & version,
              QObject       * parent = nullptr);
 
+  ~SpotClient() override;
+
   void start();
   void flush();
 
