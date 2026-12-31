@@ -26,6 +26,15 @@ int main(int argc,char** argv){
     ApiRequest lastRequest;
     const auto send=[&](const QString& type,const QVariantMap& params,int id,const QString& value={}){auto p=params;p["_ID"]=id;const auto data=Message(type,value,p).toJson()+"\n";asio::write(a,asio::buffer(data.constData(),data.size()));std::vector<ApiRequest> q;until([&]{auto r=api.poll();q.insert(q.end(),r.begin(),r.end());return !q.empty();},"Query was not dispatched");lastRequest=q.front();api.respond(lastRequest,state);return ra.read();};
     require(send("RIG.GET_FREQ",{},103)["params"].toObject()["FREQ"].toInteger()==14079500,"Rig frequency/offset schema changed");
+    {
+        Activity newest;newest.offsetHz=1500;newest.dialHz=14078000;newest.lastUtcMs=1700000002000LL;newest.speed=Speed::Normal;newest.frameText="NEW NORMAL FRAME";newest.snr=-7;
+        auto old=newest;old.lastUtcMs-=1000;old.speed=Speed::Slow;old.frameText="OLD SLOW FRAME";old.snr=-20;
+        for(const auto& order:std::vector<std::vector<Activity>>{{newest,old},{old,newest}}){
+            state.band=order;const auto snapshot=send("RX.GET_BAND_ACTIVITY",{},150)["params"].toObject()["1500"].toObject();
+            require(snapshot["TEXT"]=="NEW NORMAL FRAME"&&snapshot["SNR"].toInt()==-7&&snapshot["UTC"].toInteger()==newest.lastUtcMs&&snapshot["FREQ"].toInteger()==14079500,"Band API snapshot chose an older speed instead of the latest decoded frame at this offset");
+        }
+        state.band.clear();
+    }
     const auto stored=send("INBOX.STORE_MESSAGE",{{"CALLSIGN","K1ABC"},{"TEXT","MESSAGE  WITH SPACES"}},104);require(stored["type"]=="INBOX.MESSAGE"&&state.store->inbox().size()==1,"API inbox storage failed");
     const auto list=send("INBOX.GET_MESSAGES",{},105);require(list["params"].toObject()["MESSAGES"].toArray().size()==1,"API inbox listing failed");
     require(apiBoolean("true")&&apiBoolean("1")&&apiBoolean("yes")&&!apiBoolean("FALSE")&&!apiBoolean("0")&&!apiBoolean(""),"Fork API boolean conversion changed");

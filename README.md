@@ -4,7 +4,7 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.1)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.2)
 
 ## Included
 
@@ -28,7 +28,7 @@ Download the ZIP and SHA256SUMS from the release, verify the checksum, extract *
 
 See [BUILDING.md](docs/BUILDING.md). The interface uses wxWidgets; preserved codec and network driver internals use Qt **Core/Network**, without Qt Widgets or the upstream GUI. The root tree retains upstream source required by the Pro build; configure **`pro/`**, not the root project.
 
-The reviewed source passed **25/25 offline regression tests** and **25/25 ASan/UBSan tests**, with leak detection disabled for the sanitizer run. Native light/dark UI smoke checks also passed. These checks use prerecorded input, synthetic waveforms and mock/local-emulator connections; they do not certify a physical radio, RF output or every TCI server. See [validation and beta limitations](docs/BETA-1.md).
+The parity source passed **31/31 tests in optimized Release, Debug and ASan/UBSan**, with leak detection disabled for the sanitizer run. Earlier light/dark native smoke checks remain historical evidence; the panel/layout and font code are unchanged. See the [parity review](docs/js8call-pro/BETA-1-PARITY-REVIEW.md). These checks use prerecorded input, synthetic waveforms and mock/local-emulator connections; they do not certify a physical radio, RF output or every TCI server. See [validation and beta limitations](docs/BETA-1.md).
 
 ## Configuration
 

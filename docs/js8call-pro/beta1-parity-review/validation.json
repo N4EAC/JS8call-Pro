@@ -1,0 +1,537 @@
+{
+  "baseline": "0.21.5 BETA 1 v0.21.5-beta.1.1",
+  "upstreamCommit": "a7ff1be0b389d287fdc56e2ea0d06962aa68127d",
+  "confirmedAreasCorrected": 7,
+  "configurations": {
+    "release": {
+      "passed": 31,
+      "failed": 0,
+      "seconds": 78.94,
+      "tests": [
+        {
+          "name": "live-tx-tune-gain",
+          "number": 1,
+          "seconds": 7.99
+        },
+        {
+          "name": "aether-compatible-playback-emulator",
+          "number": 2,
+          "seconds": 13.45
+        },
+        {
+          "name": "tci-write-priority-cancellation",
+          "number": 3,
+          "seconds": 0.0
+        },
+        {
+          "name": "tci-tx-burst-pcm-continuity",
+          "number": 4,
+          "seconds": 0.0
+        },
+        {
+          "name": "messaging-soak-contract",
+          "number": 5,
+          "seconds": 2.15
+        },
+        {
+          "name": "repeated-fault-and-connection-recovery",
+          "number": 6,
+          "seconds": 2.7
+        },
+        {
+          "name": "controls-settings-shortcuts-audio-permissions",
+          "number": 7,
+          "seconds": 0.19
+        },
+        {
+          "name": "upstream-import-and-band-hopping",
+          "number": 8,
+          "seconds": 0.22
+        },
+        {
+          "name": "upstream-api-contract",
+          "number": 9,
+          "seconds": 1.02
+        },
+        {
+          "name": "upstream-reporting-contract",
+          "number": 10,
+          "seconds": 5.28
+        },
+        {
+          "name": "messaging-workflows",
+          "number": 11,
+          "seconds": 0.32
+        },
+        {
+          "name": "upstream-relay-stored-query",
+          "number": 12,
+          "seconds": 0.12
+        },
+        {
+          "name": "upstream-relay-command-aliases",
+          "number": 13,
+          "seconds": 0.02
+        },
+        {
+          "name": "upstream-query-callsign-identity",
+          "number": 14,
+          "seconds": 0.02
+        },
+        {
+          "name": "upstream-inbox-selection",
+          "number": 15,
+          "seconds": 0.02
+        },
+        {
+          "name": "upstream-heartbeat-open-buffer",
+          "number": 16,
+          "seconds": 0.02
+        },
+        {
+          "name": "upstream-tx-queue-order",
+          "number": 17,
+          "seconds": 0.02
+        },
+        {
+          "name": "upstream-inbox-parity",
+          "number": 18,
+          "seconds": 0.11
+        },
+        {
+          "name": "upstream-commander-contract",
+          "number": 19,
+          "seconds": 4.07
+        },
+        {
+          "name": "tci-network-audio-contract",
+          "number": 20,
+          "seconds": 69.81
+        },
+        {
+          "name": "audio-ptt-sequencing",
+          "number": 21,
+          "seconds": 78.93
+        },
+        {
+          "name": "rig-cat-ptt-contract",
+          "number": 22,
+          "seconds": 4.66
+        },
+        {
+          "name": "station-contract",
+          "number": 23,
+          "seconds": 0.01
+        },
+        {
+          "name": "realtime-recorded-audio",
+          "number": 24,
+          "seconds": 15.21
+        },
+        {
+          "name": "audio-message-theme-contract",
+          "number": 25,
+          "seconds": 0.78
+        },
+        {
+          "name": "decoder-finite-confidence-contract",
+          "number": 26,
+          "seconds": 0.0
+        },
+        {
+          "name": "enhanced-decoder-contract",
+          "number": 27,
+          "seconds": 10.85
+        },
+        {
+          "name": "improved-dictionary-length-contract",
+          "number": 28,
+          "seconds": 0.21
+        },
+        {
+          "name": "improved-dictionary-wire-contract",
+          "number": 29,
+          "seconds": 0.08
+        },
+        {
+          "name": "upstream-encoder-parity",
+          "number": 30,
+          "seconds": 1.58
+        },
+        {
+          "name": "recorded-modem-parity",
+          "number": 31,
+          "seconds": 7.61
+        }
+      ]
+    },
+    "debug": {
+      "passed": 31,
+      "failed": 0,
+      "seconds": 78.02,
+      "tests": [
+        {
+          "name": "live-tx-tune-gain",
+          "number": 1,
+          "seconds": 7.03
+        },
+        {
+          "name": "aether-compatible-playback-emulator",
+          "number": 2,
+          "seconds": 13.7
+        },
+        {
+          "name": "tci-write-priority-cancellation",
+          "number": 3,
+          "seconds": 0.0
+        },
+        {
+          "name": "tci-tx-burst-pcm-continuity",
+          "number": 4,
+          "seconds": 0.02
+        },
+        {
+          "name": "messaging-soak-contract",
+          "number": 5,
+          "seconds": 2.17
+        },
+        {
+          "name": "repeated-fault-and-connection-recovery",
+          "number": 6,
+          "seconds": 2.89
+        },
+        {
+          "name": "controls-settings-shortcuts-audio-permissions",
+          "number": 7,
+          "seconds": 0.31
+        },
+        {
+          "name": "upstream-import-and-band-hopping",
+          "number": 8,
+          "seconds": 0.29
+        },
+        {
+          "name": "upstream-api-contract",
+          "number": 9,
+          "seconds": 1.11
+        },
+        {
+          "name": "upstream-reporting-contract",
+          "number": 10,
+          "seconds": 5.57
+        },
+        {
+          "name": "messaging-workflows",
+          "number": 11,
+          "seconds": 0.39
+        },
+        {
+          "name": "upstream-relay-stored-query",
+          "number": 12,
+          "seconds": 0.05
+        },
+        {
+          "name": "upstream-relay-command-aliases",
+          "number": 13,
+          "seconds": 0.04
+        },
+        {
+          "name": "upstream-query-callsign-identity",
+          "number": 14,
+          "seconds": 0.04
+        },
+        {
+          "name": "upstream-inbox-selection",
+          "number": 15,
+          "seconds": 0.04
+        },
+        {
+          "name": "upstream-heartbeat-open-buffer",
+          "number": 16,
+          "seconds": 0.04
+        },
+        {
+          "name": "upstream-tx-queue-order",
+          "number": 17,
+          "seconds": 0.04
+        },
+        {
+          "name": "upstream-inbox-parity",
+          "number": 18,
+          "seconds": 0.04
+        },
+        {
+          "name": "upstream-commander-contract",
+          "number": 19,
+          "seconds": 4.09
+        },
+        {
+          "name": "tci-network-audio-contract",
+          "number": 20,
+          "seconds": 66.47
+        },
+        {
+          "name": "audio-ptt-sequencing",
+          "number": 21,
+          "seconds": 78.01
+        },
+        {
+          "name": "rig-cat-ptt-contract",
+          "number": 22,
+          "seconds": 4.7
+        },
+        {
+          "name": "station-contract",
+          "number": 23,
+          "seconds": 0.01
+        },
+        {
+          "name": "realtime-recorded-audio",
+          "number": 24,
+          "seconds": 15.92
+        },
+        {
+          "name": "audio-message-theme-contract",
+          "number": 25,
+          "seconds": 4.27
+        },
+        {
+          "name": "decoder-finite-confidence-contract",
+          "number": 26,
+          "seconds": 0.0
+        },
+        {
+          "name": "enhanced-decoder-contract",
+          "number": 27,
+          "seconds": 44.05
+        },
+        {
+          "name": "improved-dictionary-length-contract",
+          "number": 28,
+          "seconds": 1.79
+        },
+        {
+          "name": "improved-dictionary-wire-contract",
+          "number": 29,
+          "seconds": 0.12
+        },
+        {
+          "name": "upstream-encoder-parity",
+          "number": 30,
+          "seconds": 2.8
+        },
+        {
+          "name": "recorded-modem-parity",
+          "number": 31,
+          "seconds": 17.2
+        }
+      ]
+    },
+    "sanitizer": {
+      "passed": 31,
+      "failed": 0,
+      "seconds": 184.04,
+      "tests": [
+        {
+          "name": "live-tx-tune-gain",
+          "number": 1,
+          "seconds": 9.2
+        },
+        {
+          "name": "aether-compatible-playback-emulator",
+          "number": 2,
+          "seconds": 14.9
+        },
+        {
+          "name": "tci-write-priority-cancellation",
+          "number": 3,
+          "seconds": 0.01
+        },
+        {
+          "name": "tci-tx-burst-pcm-continuity",
+          "number": 4,
+          "seconds": 0.07
+        },
+        {
+          "name": "messaging-soak-contract",
+          "number": 5,
+          "seconds": 3.0
+        },
+        {
+          "name": "repeated-fault-and-connection-recovery",
+          "number": 6,
+          "seconds": 3.55
+        },
+        {
+          "name": "controls-settings-shortcuts-audio-permissions",
+          "number": 7,
+          "seconds": 1.17
+        },
+        {
+          "name": "upstream-import-and-band-hopping",
+          "number": 8,
+          "seconds": 1.17
+        },
+        {
+          "name": "upstream-api-contract",
+          "number": 9,
+          "seconds": 1.8
+        },
+        {
+          "name": "upstream-reporting-contract",
+          "number": 10,
+          "seconds": 6.16
+        },
+        {
+          "name": "messaging-workflows",
+          "number": 11,
+          "seconds": 1.58
+        },
+        {
+          "name": "upstream-relay-stored-query",
+          "number": 12,
+          "seconds": 1.02
+        },
+        {
+          "name": "upstream-relay-command-aliases",
+          "number": 13,
+          "seconds": 0.23
+        },
+        {
+          "name": "upstream-query-callsign-identity",
+          "number": 14,
+          "seconds": 0.08
+        },
+        {
+          "name": "upstream-inbox-selection",
+          "number": 15,
+          "seconds": 0.08
+        },
+        {
+          "name": "upstream-heartbeat-open-buffer",
+          "number": 16,
+          "seconds": 0.09
+        },
+        {
+          "name": "upstream-tx-queue-order",
+          "number": 17,
+          "seconds": 0.08
+        },
+        {
+          "name": "upstream-inbox-parity",
+          "number": 18,
+          "seconds": 0.97
+        },
+        {
+          "name": "upstream-commander-contract",
+          "number": 19,
+          "seconds": 4.11
+        },
+        {
+          "name": "tci-network-audio-contract",
+          "number": 20,
+          "seconds": 68.53
+        },
+        {
+          "name": "audio-ptt-sequencing",
+          "number": 21,
+          "seconds": 84.01
+        },
+        {
+          "name": "rig-cat-ptt-contract",
+          "number": 22,
+          "seconds": 4.63
+        },
+        {
+          "name": "station-contract",
+          "number": 23,
+          "seconds": 0.02
+        },
+        {
+          "name": "realtime-recorded-audio",
+          "number": 24,
+          "seconds": 18.3
+        },
+        {
+          "name": "audio-message-theme-contract",
+          "number": 25,
+          "seconds": 15.64
+        },
+        {
+          "name": "decoder-finite-confidence-contract",
+          "number": 26,
+          "seconds": 0.01
+        },
+        {
+          "name": "enhanced-decoder-contract",
+          "number": 27,
+          "seconds": 184.04
+        },
+        {
+          "name": "improved-dictionary-length-contract",
+          "number": 28,
+          "seconds": 5.58
+        },
+        {
+          "name": "improved-dictionary-wire-contract",
+          "number": 29,
+          "seconds": 0.23
+        },
+        {
+          "name": "upstream-encoder-parity",
+          "number": 30,
+          "seconds": 7.43
+        },
+        {
+          "name": "recorded-modem-parity",
+          "number": 31,
+          "seconds": 59.41
+        }
+      ]
+    }
+  },
+  "sanitizerOptions": "ASAN_OPTIONS=detect_leaks=0; address,undefined",
+  "runtimeSourceChanges": [
+    "pro/engine/MessageEngine.cpp",
+    "pro/engine/MessageEngine.h",
+    "pro/messaging/Messaging.cpp",
+    "pro/messaging/Messaging.h",
+    "pro/messaging/Store.cpp",
+    "pro/network/Api.cpp"
+  ],
+  "preservation": {
+    "allProfileFilesHashIdentical": true,
+    "profileFiles": 5,
+    "installedExecutableHashIdentical": true,
+    "panelAndPreferenceCodeUnchanged": true,
+    "modemEncoderAudioTciCodeUnchanged": true,
+    "cwIdInactive": true
+  },
+  "scope": {
+    "installed": false,
+    "published": false,
+    "otherAppsModified": false,
+    "realRadioConnected": false,
+    "transmittedRf": false,
+    "realAudioDeviceOpened": false,
+    "guiProfileLaunched": false,
+    "tests": "loopback mocks and synthetic/recorded data only",
+    "blockedRadioPorts": [
+      40001,
+      50001,
+      60000
+    ]
+  },
+  "sourceSha256": {
+    "pro/CMakeLists.txt": "564e443c15924103c17476f9f86019d314c3603d8dfe12d5f03bc441dbdccaa4",
+    "pro/engine/MessageEngine.cpp": "eb3865053a21b15d8b453d5513d865463075a41b78223f78c01a4af5c6d5596d",
+    "pro/engine/MessageEngine.h": "c20593f696cb12484424671bbaa39b9deb26482caa1d885c1f79a079f6705f91",
+    "pro/messaging/Messaging.cpp": "3fa8abdc97059d239c136334c0ebb7aafc6e4194e4747c69903f563343279003",
+    "pro/messaging/Messaging.h": "a9454c054674d507941300bbb2b2c916b82437dad054860ad3ed7111462421e1",
+    "pro/messaging/Store.cpp": "39ec50157e0bf46e8805cd888aba9a120ba22a4c6ced9f50d40f3e60034140af",
+    "pro/network/Api.cpp": "ec18162f65432439c4a6c48f9c65e58b5b9c528ffacfca1ca19891a43768073c",
+    "pro/tests/ApiTests.cpp": "e901551079e151fb711f0cb3050dcba671c3e493e365653a024b7f6bf7b1de0f",
+    "pro/tests/InboxReferenceTests.cpp": "5eedd163f586a06dd81e916871a77d660b8dc25a1ef63de5449f5e9e5eab655f",
+    "pro/tests/UpstreamParityTests.cpp": "6dd43b9d1a0a79327e6f94f3457429ef40e627fb37c216040fcd766c3f0cd195"
+  }
+}

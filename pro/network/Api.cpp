@@ -160,7 +160,11 @@ void ApiService::respond(const ApiRequest& r,const ApiState& state){
     else if(r.type=="RX.GET_TEXT"){type="RX.TEXT";value=q(state.rxText).right(1024);}
     else if(r.type=="TX.GET_TEXT"||r.type=="TX.SET_TEXT"){type="TX.TEXT";value=q(state.station.draft).right(1024);}
     else if(r.type=="RX.GET_CALL_ACTIVITY") {type="RX.CALL_ACTIVITY";for(const auto& a:state.calls)p[q(a.from)]=QVariantMap{{"SNR",a.snr},{"GRID",q(a.grid)},{"UTC",qlonglong(a.lastUtcMs)}};}
-    else if(r.type=="RX.GET_BAND_ACTIVITY") {type="RX.BAND_ACTIVITY";for(const auto& a:state.band){auto d=frequency(a.dialHz,a.offsetHz);d.insert({{"TEXT",q(a.frameText)},{"SNR",a.snr},{"UTC",qlonglong(a.lastUtcMs)}});p[QString::number(a.offsetHz)]=d;}}
+    else if(r.type=="RX.GET_BAND_ACTIVITY") {
+        type="RX.BAND_ACTIVITY";std::map<int,Activity> latest;
+        for(const auto& a:state.band){const auto i=latest.find(a.offsetHz);if(i==latest.end()||i->second.lastUtcMs<=a.lastUtcMs)latest[a.offsetHz]=a;}
+        for(const auto& [offset,a]:latest){auto d=frequency(a.dialHz,a.offsetHz);d.insert({{"TEXT",q(a.frameText)},{"SNR",a.snr},{"UTC",qlonglong(a.lastUtcMs)}});p[QString::number(offset)]=d;}
+    }
     else if(r.type=="INBOX.GET_MESSAGES"&&state.store){
         type="INBOX.MESSAGES";QVariantList messages;const auto filter=r.field("CALLSIGN");
         auto pattern=QRegularExpression::escape(q(filter));pattern.replace('%',".*");pattern.replace('_',".");const QRegularExpression match("^"+pattern+"$",QRegularExpression::CaseInsensitiveOption);

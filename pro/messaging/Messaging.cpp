@@ -17,6 +17,10 @@ std::string upper(std::string s) { std::transform(s.begin(),s.end(),s.begin(),[]
 bool contains(const std::vector<std::string>& list,const std::string& call) { return std::find(list.begin(),list.end(),call)!=list.end()||std::find(list.begin(),list.end(),baseCall(call))!=list.end(); }
 
 std::string snr(int value) { return formatSignalReport(value); }
+bool higherPriority(const PendingMessage& a,const PendingMessage& b) {
+    if(a.priority!=b.priority)return a.priority>b.priority;
+    return a.queuedMs>b.queuedMs; // Upstream's equal-priority timestamp heap is newest first.
+}
 std::string identity(const Activity& a) { return std::to_string(a.utcMs)+"|"+a.from+"|"+a.to+"|"+a.command+"|"+a.payload; }
 std::vector<std::string> relayPath(const std::string& from,const std::string& body) {
     std::vector<std::string> result{from};std::vector<std::string> extra;
@@ -39,7 +43,7 @@ std::vector<std::string> subscribedGroups(const MessagingSettings& settings){
     std::vector<std::string> result;if(!settings.avoidAllcall)result.push_back("@ALLCALL");result.insert(result.end(),unique.begin(),unique.end());return result;
 }
 MessagingService::MessagingService(unsigned seed):store_(std::make_shared<MessageStore>()),random_(seed) {}
-void MessagingService::open(const std::string& path) { auto store=std::make_shared<MessageStore>(path);std::lock_guard lock(mutex_);store_=std::move(store);pending_.clear();inFlight_.clear();seen_.clear();heard_.clear();heardBands_.clear();allcallReplied_.clear();allcallOrder_.clear();allcallCost_=0;bandActivity_.clear();directedOffsets_.clear();directedOrder_.clear(); }
+void MessagingService::open(const std::string& path) { auto store=std::make_shared<MessageStore>(path);std::lock_guard lock(mutex_);store_=std::move(store);pending_.clear();inFlight_.clear();seen_.clear();receiving_.clear();directedReceiving_.clear();heard_.clear();heardBands_.clear();allcallReplied_.clear();allcallOrder_.clear();allcallCost_=0;bandActivity_.clear();directedOffsets_.clear();directedOrder_.clear(); }
 std::shared_ptr<MessageStore> MessagingService::store() const { std::lock_guard lock(mutex_);return store_; }
 MessagingSettings MessagingService::settings() const { std::lock_guard lock(mutex_);return settings_; }
 bool MessagingService::recentlyRepliedAllcall(const std::string& call,std::int64_t now) {
@@ -107,14 +111,14 @@ void MessagingService::touch(std::int64_t now) { std::lock_guard lock(mutex_);la
 void MessagingService::queue(std::string text,std::string reason,const MessagingContext& context,std::int64_t now,int priority,std::int64_t delivery,std::string recipient,bool manual,int offset) {
     text=wireText(upper(text));if(text.empty()||pending_.size()>=128)return;
     if(std::any_of(pending_.begin(),pending_.end(),[&](const auto& p){return p.text==text;})||std::any_of(inFlight_.begin(),inFlight_.end(),[&](const auto& item){return item.second.text==text;}))return;
-    PendingMessage p;p.id=nextId_++;p.text=std::move(text);p.reason=std::move(reason);p.priority=priority;p.offsetHz=offset;p.dueMs=now;p.expiresMs=now+120000;
+    PendingMessage p;p.id=nextId_++;p.text=std::move(text);p.reason=std::move(reason);p.priority=priority;p.offsetHz=offset;p.queuedMs=now+context.station.driftMs;p.dueMs=now;p.expiresMs=now+120000;
     p.dialHz=context.station.requestedDialHz;p.stationCall=context.station.settings.callsign;
     p.deliveryId=delivery;p.recipient=std::move(recipient);p.manual=manual;p.requiresAuto=!manual&&p.reason!="Heartbeat"&&p.reason!="CQ";p.approved=manual||!settings_.confirmation;p.approvalDeadlineMs=p.approved?0:now+90000;
     pending_.push_back(std::move(p));
 }
 void MessagingService::resetTimers(Speed speed,std::int64_t now,bool heartbeat){std::lock_guard lock(mutex_);if(heartbeat)nextHeartbeat_=settings_.heartbeats?schedule(now,settings_.heartbeatMinutes,speed):0;nextCq_=settings_.cqEnabled?schedule(now,settings_.cqMinutes,speed):0;}
 void MessagingService::changeDial(std::int64_t oldDial,std::int64_t newDial){
-    std::lock_guard lock(mutex_);pending_.clear();inFlight_.clear();receiving_.clear();bandActivity_.clear();directedOffsets_.clear();directedOrder_.clear();
+    std::lock_guard lock(mutex_);pending_.clear();inFlight_.clear();receiving_.clear();directedReceiving_.clear();bandActivity_.clear();directedOffsets_.clear();directedOrder_.clear();
     const auto before=bandForFrequency(oldDial),after=bandForFrequency(newDial);
     if(before!=after){heardBands_[before]=std::move(heard_);const auto found=heardBands_.find(after);heard_=found==heardBands_.end()?std::map<std::string,Activity>{}:found->second;}
     for(auto& [call,a]:heard_){a.offsetHz-=newDial-(a.dialHz?a.dialHz:oldDial);a.dialHz=newDial;}
@@ -141,10 +145,17 @@ int MessagingService::heartbeatOffset(const MessagingContext& c,std::int64_t now
 void MessagingService::receive(const Activity& a,const MessagingContext& c,std::int64_t now) {
     if(a.replay)return;std::lock_guard lock(mutex_);
     const auto mine=upper(c.station.settings.callsign);
-    if(a.missingFrame){receiving_.erase(a.messageId);return;}
+    std::erase_if(directedReceiving_,[&](const auto& item){return item.second<=now;});
+    if(a.missingFrame){receiving_.erase(a.messageId);directedReceiving_.erase(a.messageId);return;}
     bandActivity_[a.offsetHz]=now;std::erase_if(bandActivity_,[&](const auto& item){return now-item.second>=30000;});
-    if(!a.complete) { if(a.to==mine||a.to==baseCall(mine)||a.to=="<....>")receiving_[a.messageId]=now+std::max(90000,3*mode(a.speed).periodSeconds*1000);return; }
+    if(!a.complete) {
+        const auto expires=now+std::max(90000,3*mode(a.speed).periodSeconds*1000);
+        if(a.compoundBuffered||(!a.command.empty()&&!a.to.empty()))directedReceiving_[a.messageId]=expires;
+        if(a.to==mine||a.to==baseCall(mine)||a.to=="<....>")receiving_[a.messageId]=expires;
+        return;
+    }
     receiving_.erase(a.messageId);
+    directedReceiving_.erase(a.messageId);
     if(a.to==mine||a.to==baseCall(mine)){directedOffsets_.erase(a.offsetHz/10*10);directedOffsets_.erase(a.offsetHz/10*10+10);}
     if(!a.checksumValid||!a.sequenceValid||a.from=="<....>"||a.to=="<....>")return;
     const auto key=identity(a);if(seen_.contains(key))return;seen_[key]=now;std::erase_if(seen_,[&](const auto& x){return x.second+3600000<now;});
@@ -179,7 +190,7 @@ void MessagingService::command(const Activity& a,const MessagingContext& c,std::
         item.utcMs=a.utcMs;item.dialHz=c.station.requestedDialHz;item.offsetHz=a.offsetHz;item.snr=a.snr;item.speed=a.speed;item.driftSeconds=a.driftSeconds;
         return store_->put(item,identity(a)+"|"+type);
     };
-    std::string reply;std::string reason="Reply";int priority=50;std::int64_t delivery=0;std::string recipient;
+    std::string reply;std::string reason="Reply";int priority=messagePriorityNormal;std::int64_t delivery=0;std::string recipient;
     if(a.command==" MSG"&&!all) { storeMessage("UNREAD",a.to,body);reply=(route.empty()?routePath:route)+" ACK"; }
     else if(a.command==" MSG TO:"&&!all&&settings_.storeForward&&settings_.relay) {
         const auto space=body.find(' ');if(space==std::string::npos)return;const auto to=body.substr(0,space);const auto text=trim(body.substr(space+1));
@@ -190,10 +201,21 @@ void MessagingService::command(const Activity& a,const MessagingContext& c,std::
         const auto delimiter=body.find_first_of("> ");const auto next=body.substr(0,delimiter);
         if(delimiter!=std::string::npos&&validCallsign(next)&&!toGroup) {
             if(baseCall(next)==baseCall(mine)||visited.contains(baseCall(next)))return;
-            reply=next+">"+body.substr(delimiter+1)+" *DE* "+a.from;reason="Relay";priority=60;
+            reply=next+">"+body.substr(delimiter+1)+" *DE* "+a.from;reason="Relay";
         } else if(!body.starts_with("ACK")) {
-            static const std::vector<std::string> commands{"MSG TO:","QUERY MSGS?","QUERY MSGS","QUERY CALL","HEARING?","STATUS?","INFO?","GRID?","SNR?","AGN?","QUERY","MSG"};
-            for(const auto& cmd:commands)if(body==cmd||body.starts_with(cmd+" ")||(cmd=="MSG TO:"&&body.starts_with(cmd))) { auto relayed=a;relayed.command=" "+(cmd=="QUERY MSGS?" ? std::string("QUERY MSGS") : cmd);relayed.payload=trim(body.substr(cmd.size()));command(relayed,c,now,routePath,depth+1);return; }
+            // Use the preserved wire catalogue, including aliases and commands
+            // that intentionally produce no response (e.g. NACK).
+            static const auto commands=[] {
+                auto entries=commandCatalog();std::erase_if(entries,[](const auto& entry){return !entry.autoreply;});
+                std::stable_sort(entries.begin(),entries.end(),[](const auto& x,const auto& y){return x.token.size()>y.token.size();});return entries;
+            }();
+            for(const auto& entry:commands){
+                const auto cmd=trim(entry.token);
+                if(body==cmd||body.starts_with(cmd+" ")||(cmd=="MSG TO:"&&body.starts_with(cmd))){
+                    auto relayed=a;relayed.command=entry.code==0?" SNR?":entry.code==12?" QUERY MSGS":entry.token;
+                    relayed.payload=trim(body.substr(cmd.size()));command(relayed,c,now,routePath,depth+1);return;
+                }
+            }
             storeMessage("UNREAD",a.to,body);reply=routePath+" ACK";
         }
     } else if(a.command==" ACK"||a.command==" HEARTBEAT SNR"||a.command==" CQ")return;
@@ -206,19 +228,22 @@ void MessagingService::command(const Activity& a,const MessagingContext& c,std::
         std::vector<Activity> heard;for(const auto& [call,item]:heard_)if(call!=a.from&&(!settings_.callsignAgingMinutes||now-item.lastUtcMs<settings_.callsignAgingMinutes*60000LL))heard.push_back(item);
         std::stable_sort(heard.begin(),heard.end(),[](const auto& x,const auto& y){return x.lastUtcMs>y.lastUtcMs;});reply=replyTo+" HEARING";for(std::size_t i=0;i<std::min<std::size_t>(4,heard.size());++i)reply+=' '+heard[i].from;
     } else if((a.command==" HEARTBEAT"||a.command==" HB")&&settings_.autoReply&&settings_.heartbeatNetworking&&settings_.heartbeatAcks&&mode(c.station.speed).heartbeat) {
+        if(!directedReceiving_.empty())return;
         if(settings_.pauseDuringQso&&!c.selectedCall.empty())return;if(contains(settings_.heartbeatBlock,a.from))return;
         reply=a.from+" HEARTBEAT SNR "+snr(a.snr);const auto stored=store_->nextFor(a.from,toGroup ? a.to : "",now);
-        if(stored)reply+=" MSG ID "+std::to_string(stored->id);reason="Heartbeat ACK";priority=20;
+        if(stored)reply+=" MSG ID "+std::to_string(stored->id);reason="Heartbeat ACK";priority=messagePriorityLow+1;
     } else if(a.command==" QUERY MSGS"&&settings_.autoReply&&settings_.storeForward) {
         const auto stored=store_->nextFor(origin,toGroup ? a.to : "",now);if(stored)reply=replyTo+" YES MSG ID "+std::to_string(stored->id);else if(!all)reply=replyTo+" NO";
     } else if(a.command==" QUERY"&&!all&&settings_.storeForward&&body.starts_with("MSG ")) {
-        std::int64_t id=0;try { std::size_t used=0;id=std::stoll(body.substr(4),&used);if(used!=body.size()-4)return; }catch(...){return;}
-        const auto item=store_->message(id);if(!item||item->text.empty())return;
+        // Upstream consumes only the ID token; relay/VIA markers follow it.
+        std::istringstream tokens(body.substr(4));std::string token;tokens>>token;
+        std::int64_t id=0;try { std::size_t used=0;id=std::stoll(token,&used);if(used!=token.size())return; }catch(...){return;}
+        const auto item=store_->message(id);if(!item||trim(item->text).empty())return;
         if(!item->to.starts_with('@')&&item->to!=origin&&item->to!=baseCall(origin))return;
-        reply=replyTo+" MSG "+item->text+" FROM "+item->from;reason="Stored message";priority=60;delivery=id;recipient=origin;
+        reply=replyTo+" MSG "+trim(item->text)+" FROM "+item->from;reason="Stored message";delivery=id;recipient=origin;
     } else if(a.command==" QUERY CALL"&&settings_.autoReply) {
         const auto calls=parseCallsigns(body);if(calls.empty())return;const auto& who=calls.front();
-        for(const auto& [call,item]:heard_)if((call==who||baseCall(call)==baseCall(who))&&(!settings_.callsignAgingMinutes||now-item.lastUtcMs<settings_.callsignAgingMinutes*60000LL)) {const auto report=snr(item.snr);reply=replyTo+" YES "+(report.empty()?"":report+" ")+"("+ageText(now,item.lastUtcMs)+")";break;}
+        for(const auto& [call,item]:heard_)if((call==who||baseCall(call)==who)&&(!settings_.callsignAgingMinutes||now-item.lastUtcMs<settings_.callsignAgingMinutes*60000LL)) {const auto report=snr(item.snr);reply=replyTo+" YES "+(report.empty()?"":report+" ")+"("+ageText(now,item.lastUtcMs)+")";break;}
     }
     if(reply.empty()||(!settings_.autoReply&&all))return;
     if(!receiving_.empty()||(reason!="Heartbeat ACK"&&!c.station.draft.empty()))return;
@@ -229,29 +254,29 @@ void MessagingService::command(const Activity& a,const MessagingContext& c,std::
 std::optional<PendingMessage> MessagingService::next(const MessagingContext& c,std::int64_t now) {
     std::lock_guard lock(mutex_);updateContext(c,now);if(!lastUser_)lastUser_=now;
     if(settings_.watchdogMinutes&&now-lastUser_>=settings_.watchdogMinutes*60000LL)watchdog_=true;
-    std::erase_if(pending_,[&](const auto& p){return p.expiresMs<=now||(!p.approved&&p.approvalDeadlineMs<=now)||p.dialHz!=c.station.requestedDialHz||p.stationCall!=c.station.settings.callsign;});std::erase_if(receiving_,[&](const auto& p){return p.second<=now;});
+    std::erase_if(pending_,[&](const auto& p){return p.expiresMs<=now||(!p.approved&&p.approvalDeadlineMs<=now)||p.dialHz!=c.station.requestedDialHz||p.stationCall!=c.station.settings.callsign;});std::erase_if(receiving_,[&](const auto& p){return p.second<=now;});std::erase_if(directedReceiving_,[&](const auto& p){return p.second<=now;});
     const bool qsoPause=settings_.pauseDuringQso&&!c.selectedCall.empty();
     const bool baseReady=c.armed&&c.radioReady&&!c.busy&&!c.replay&&!watchdog_&&c.station.draft.empty()&&receiving_.empty()&&inFlight_.empty()&&validCallsign(c.station.settings.callsign)&&!c.station.settings.grid.empty();
     if(!c.replay&&!watchdog_&&!qsoPause&&settings_.heartbeats&&mode(c.station.speed).heartbeat&&settings_.heartbeatMinutes>0&&nextHeartbeat_&&now>=nextHeartbeat_) {
-        const int offset=heartbeatOffset(c,now);if(offset!=-2)queue(c.station.settings.callsign+": "+expand(settings_.heartbeatText.empty() ? "HEARTBEAT <MYGRID4>" : settings_.heartbeatText,c,now),"Heartbeat",c,now,11,0,{},false,offset);
+        const int offset=heartbeatOffset(c,now);if(offset!=-2)queue(c.station.settings.callsign+": "+expand(settings_.heartbeatText.empty() ? "HEARTBEAT <MYGRID4>" : settings_.heartbeatText,c,now),"Heartbeat",c,now,messagePriorityLow+1,0,{},false,offset);
         nextHeartbeat_=schedule(now,settings_.heartbeatMinutes,c.station.speed);
     }
-    if(!c.replay&&!watchdog_&&!qsoPause&&settings_.cqEnabled&&settings_.cqMinutes>0&&nextCq_&&now>=nextCq_) { queue(expand(settings_.cqText,c,now),"CQ",c,now,10);nextCq_=schedule(now,settings_.cqMinutes,c.station.speed); }
+    if(!c.replay&&!watchdog_&&!qsoPause&&settings_.cqEnabled&&settings_.cqMinutes>0&&nextCq_&&now>=nextCq_) { queue(expand(settings_.cqText,c,now),"CQ",c,now,messagePriorityLow);nextCq_=schedule(now,settings_.cqMinutes,c.station.speed); }
     if(!baseReady)return {};
-    std::stable_sort(pending_.begin(),pending_.end(),[](const auto& a,const auto& b){return a.priority>b.priority;});
+    std::stable_sort(pending_.begin(),pending_.end(),higherPriority);
     for(auto i=pending_.begin();i!=pending_.end();++i) {
         if(!i->approved||i->dueMs>now||(i->requiresAuto&&!settings_.autoReply)||(i->offsetHz>=0?i->offsetHz:c.station.offsetHz)<=0)continue;
-        if(i->priority<=10&&lastTxMs_&&now-lastTxMs_<=30000)continue;
+        if(i->priority<=messagePriorityLow&&lastTxMs_&&now-lastTxMs_<=30000)continue;
         if((i->reason=="Heartbeat"||i->reason=="Heartbeat ACK")&&(!mode(c.station.speed).heartbeat||(!i->manual&&qsoPause)))continue;
         auto p=*i;pending_.erase(i);inFlight_[p.id]=p;return p;
     }return {};
 }
-void MessagingService::heartbeatNow(const MessagingContext& c,std::int64_t now) { std::lock_guard lock(mutex_);if(!mode(c.station.speed).heartbeat)throw std::runtime_error("Heartbeat is unavailable in Turbo mode.");const auto offset=heartbeatOffset(c,now);if(offset==-2)throw std::runtime_error("Heartbeat band is busy.");queue(c.station.settings.callsign+": "+expand(settings_.heartbeatText.empty()?"HEARTBEAT <MYGRID4>":settings_.heartbeatText,c,now),"Heartbeat",c,now,20,0,{},true,offset); }
-void MessagingService::messageNow(const std::string& text,const MessagingContext& c,std::int64_t now) { std::lock_guard lock(mutex_);queue(text,"External message",c,now,50,0,{},true);if(!pending_.empty()&&pending_.back().text==wireText(upper(text)))pending_.back().requiresAuto=true; }
+void MessagingService::heartbeatNow(const MessagingContext& c,std::int64_t now) { std::lock_guard lock(mutex_);if(!mode(c.station.speed).heartbeat)throw std::runtime_error("Heartbeat is unavailable in Turbo mode.");const auto offset=heartbeatOffset(c,now);if(offset==-2)throw std::runtime_error("Heartbeat band is busy.");queue(c.station.settings.callsign+": "+expand(settings_.heartbeatText.empty()?"HEARTBEAT <MYGRID4>":settings_.heartbeatText,c,now),"Heartbeat",c,now,messagePriorityLow+1,0,{},true,offset); }
+void MessagingService::messageNow(const std::string& text,const MessagingContext& c,std::int64_t now) { std::lock_guard lock(mutex_);queue(text,"External message",c,now,messagePriorityNormal,0,{},true);if(!pending_.empty()&&pending_.back().text==wireText(upper(text)))pending_.back().requiresAuto=true; }
 std::optional<PendingMessage> MessagingService::prepare(const MessagingContext& c,std::int64_t now) {
     std::lock_guard lock(mutex_);if(c.busy||c.replay||watchdog_||!c.station.draft.empty()||!receiving_.empty()||!inFlight_.empty())return {};
-    std::stable_sort(pending_.begin(),pending_.end(),[](const auto& a,const auto& b){return a.priority>b.priority;});
-    for(auto i=pending_.begin();i!=pending_.end();++i)if((i->offsetHz>=0?i->offsetHz:c.station.offsetHz)>0&&(i->priority>10||!lastTxMs_||now-lastTxMs_>30000)&&i->approved&&i->dueMs<=now&&i->expiresMs>now&&i->dialHz==c.station.requestedDialHz&&i->stationCall==c.station.settings.callsign) {auto p=*i;pending_.erase(i);inFlight_[p.id]=p;if((!c.armed||!c.radioReady)&&(settings_.autoReply||p.reason=="Heartbeat"||p.reason=="Heartbeat ACK"||p.reason=="CQ"||p.priority>=1000))resetTimers(c.station.speed,now);return p;}return {};
+    std::stable_sort(pending_.begin(),pending_.end(),higherPriority);
+    for(auto i=pending_.begin();i!=pending_.end();++i)if((i->offsetHz>=0?i->offsetHz:c.station.offsetHz)>0&&(i->priority>messagePriorityLow||!lastTxMs_||now-lastTxMs_>30000)&&i->approved&&i->dueMs<=now&&i->expiresMs>now&&i->dialHz==c.station.requestedDialHz&&i->stationCall==c.station.settings.callsign) {auto p=*i;pending_.erase(i);inFlight_[p.id]=p;if((!c.armed||!c.radioReady)&&(settings_.autoReply||p.reason=="Heartbeat"||p.reason=="Heartbeat ACK"||p.reason=="CQ"||p.priority>=messagePriorityHigh))resetTimers(c.station.speed,now);return p;}return {};
 }
 void MessagingService::abandon(std::uint64_t id) {std::lock_guard lock(mutex_);inFlight_.erase(id);}
 std::vector<Activity> MessagingService::heard() const { std::lock_guard lock(mutex_);std::vector<Activity> out;for(const auto& [call,a]:heard_)out.push_back(a);return out; }
@@ -265,7 +290,7 @@ void MessagingService::finished(std::uint64_t id,const std::string& text,const M
     if(settings_.writeLogs&&started)store_->logTransmit(text,now,c.station.requestedDialHz,completed);
 }
 void MessagingService::cancel(bool disableModes,std::int64_t now,Speed speed) {
-    std::lock_guard lock(mutex_);pending_.clear();inFlight_.clear();receiving_.clear();
+    std::lock_guard lock(mutex_);pending_.clear();inFlight_.clear();receiving_.clear();directedReceiving_.clear();
     if(disableModes){nextHeartbeat_=nextCq_=0;settings_.autoReply=false;settings_.heartbeats=false;settings_.cqEnabled=false;heartbeatPaused_=false;}
     else resetTimers(speed,now);
     message_="Pending transmissions cancelled.";
@@ -278,7 +303,7 @@ bool MessagingService::approve(std::uint64_t id,bool yes,std::int64_t now,bool r
         const auto request=*i;
         if(!publishedApprovals_.contains(id))approvalEvents_.push_back({ApprovalResolution::Request,request,false,now});
         approvalEvents_.push_back({remote?ApprovalResolution::Confirmed:yes?ApprovalResolution::Accepted:ApprovalResolution::Expired,request,yes,now});publishedApprovals_.erase(id);
-        if(!yes)pending_.erase(i);else{i->approved=true;i->approvalDeadlineMs=0;i->expiresMs=now+120000;}return true;
+        if(!yes)pending_.erase(i);else{i->approved=true;i->approvalDeadlineMs=0;i->expiresMs=now+120000;i->queuedMs=now+driftMs_;}return true;
     }return false;
 }
 std::vector<ApprovalEvent> MessagingService::pollApprovals(std::int64_t now) {

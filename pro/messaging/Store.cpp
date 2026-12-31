@@ -154,10 +154,15 @@ void MessageStore::setType(std::int64_t id,const std::string& type) {
 void MessageStore::erase(std::int64_t id) { std::lock_guard lock(impl_->mutex);Query query(impl_->db,"DELETE FROM inbox_v1 WHERE id=?");query.integer(1,id);query.row();++impl_->inboxRevision; }
 std::optional<InboxItem> MessageStore::nextFor(const std::string& call,const std::string& group,std::int64_t now) const {
     std::lock_guard lock(impl_->mutex);
-    Query direct(impl_->db,"SELECT id,blob FROM inbox_v1 WHERE json_extract(blob,'$.type')='STORE' AND json_extract(blob,'$.params.TO') IN (?,?) AND length(json_extract(blob,'$.params.TEXT'))>0 ORDER BY id LIMIT 1");direct.text(1,call);direct.text(2,baseCall(call));if(direct.row())return decode(direct.number(0),direct.value(1));
+    // Upstream scans the first ten exact-call messages before trying the base call.
+    for(const auto& recipient:{call,baseCall(call)}){
+        Query direct(impl_->db,"SELECT id,blob FROM inbox_v1 WHERE json_extract(blob,'$.type')='STORE' AND json_extract(blob,'$.params.TO')=? ORDER BY id LIMIT 10");direct.text(1,recipient);
+        while(direct.row()){auto item=decode(direct.number(0),direct.value(1));if(!q(item.text).trimmed().isEmpty())return item;}
+    }
     if(group.empty())return {};
-    Query query(impl_->db,"SELECT id,blob FROM inbox_v1 m WHERE json_extract(blob,'$.type')='STORE' AND json_extract(blob,'$.params.TO')=? AND json_extract(blob,'$.params.UTC')>=? AND length(json_extract(blob,'$.params.TEXT'))>0 AND NOT EXISTS(SELECT 1 FROM inbox_group_recip_v1 r WHERE r.msg_id=m.id AND r.callsign=?) ORDER BY id LIMIT 1");
-    query.text(1,group);query.text(2,utc(now-48*3600000LL));query.text(3,call);if(query.row())return decode(query.number(0),query.value(1));return {};
+    Query query(impl_->db,"SELECT id,blob FROM inbox_v1 m WHERE json_extract(blob,'$.type')='STORE' AND json_extract(blob,'$.params.TO')=? AND json_extract(blob,'$.params.UTC')>? AND NOT EXISTS(SELECT 1 FROM inbox_group_recip_v1 r WHERE r.msg_id=m.id AND r.callsign=?) ORDER BY id LIMIT 10");
+    query.text(1,group);query.text(2,utc(now-48*3600000LL));query.text(3,call);
+    while(query.row()){auto item=decode(query.number(0),query.value(1));if(!q(item.text).trimmed().isEmpty())return item;}return {};
 }
 void MessageStore::delivered(std::int64_t id,const std::string& call) {
     std::lock_guard lock(impl_->mutex);const auto item=message(id);if(!item||item->type!="STORE")return;

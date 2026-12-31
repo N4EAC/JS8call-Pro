@@ -1,0 +1,67 @@
+Test project ${WORKSPACE}/pro/build
+      Start 20: tci-network-audio-contract
+      Start 27: enhanced-decoder-contract
+      Start 21: audio-ptt-sequencing
+      Start 24: realtime-recorded-audio
+ 1/31 Test #24: realtime-recorded-audio .........................   Passed   15.92 sec
+      Start 31: recorded-modem-parity
+ 2/31 Test #31: recorded-modem-parity ...........................   Passed   17.20 sec
+      Start  2: aether-compatible-playback-emulator
+ 3/31 Test #27: enhanced-decoder-contract .......................   Passed   44.05 sec
+      Start 10: upstream-reporting-contract
+ 4/31 Test  #2: aether-compatible-playback-emulator .............   Passed   13.70 sec
+      Start  1: live-tx-tune-gain
+ 5/31 Test #10: upstream-reporting-contract .....................   Passed    5.57 sec
+      Start 22: rig-cat-ptt-contract
+ 6/31 Test  #1: live-tx-tune-gain ...............................   Passed    7.03 sec
+      Start 19: upstream-commander-contract
+ 7/31 Test #22: rig-cat-ptt-contract ............................   Passed    4.70 sec
+      Start  6: repeated-fault-and-connection-recovery
+ 8/31 Test  #6: repeated-fault-and-connection-recovery ..........   Passed    2.89 sec
+      Start 30: upstream-encoder-parity
+ 9/31 Test #19: upstream-commander-contract .....................   Passed    4.09 sec
+      Start  5: messaging-soak-contract
+10/31 Test #30: upstream-encoder-parity .........................   Passed    2.80 sec
+      Start 28: improved-dictionary-length-contract
+11/31 Test  #5: messaging-soak-contract .........................   Passed    2.17 sec
+      Start 25: audio-message-theme-contract
+12/31 Test #28: improved-dictionary-length-contract .............   Passed    1.79 sec
+      Start  7: controls-settings-shortcuts-audio-permissions
+13/31 Test  #7: controls-settings-shortcuts-audio-permissions ...   Passed    0.31 sec
+      Start 11: messaging-workflows
+14/31 Test #11: messaging-workflows .............................   Passed    0.39 sec
+      Start  8: upstream-import-and-band-hopping
+15/31 Test  #8: upstream-import-and-band-hopping ................   Passed    0.29 sec
+      Start 29: improved-dictionary-wire-contract
+16/31 Test #29: improved-dictionary-wire-contract ...............   Passed    0.12 sec
+      Start  9: upstream-api-contract
+17/31 Test  #9: upstream-api-contract ...........................   Passed    1.11 sec
+      Start 12: upstream-relay-stored-query
+18/31 Test #12: upstream-relay-stored-query .....................   Passed    0.05 sec
+      Start 23: station-contract
+19/31 Test #23: station-contract ................................   Passed    0.01 sec
+      Start  4: tci-tx-burst-pcm-continuity
+20/31 Test  #4: tci-tx-burst-pcm-continuity .....................   Passed    0.02 sec
+      Start 16: upstream-heartbeat-open-buffer
+21/31 Test #16: upstream-heartbeat-open-buffer ..................   Passed    0.04 sec
+      Start 13: upstream-relay-command-aliases
+22/31 Test #13: upstream-relay-command-aliases ..................   Passed    0.04 sec
+      Start 17: upstream-tx-queue-order
+23/31 Test #17: upstream-tx-queue-order .........................   Passed    0.04 sec
+      Start 15: upstream-inbox-selection
+24/31 Test #15: upstream-inbox-selection ........................   Passed    0.04 sec
+      Start 14: upstream-query-callsign-identity
+25/31 Test #14: upstream-query-callsign-identity ................   Passed    0.04 sec
+      Start 26: decoder-finite-confidence-contract
+26/31 Test #26: decoder-finite-confidence-contract ..............   Passed    0.00 sec
+      Start 18: upstream-inbox-parity
+27/31 Test #18: upstream-inbox-parity ...........................   Passed    0.04 sec
+      Start  3: tci-write-priority-cancellation
+28/31 Test  #3: tci-write-priority-cancellation .................   Passed    0.00 sec
+29/31 Test #25: audio-message-theme-contract ....................   Passed    4.27 sec
+30/31 Test #20: tci-network-audio-contract ......................   Passed   66.47 sec
+31/31 Test #21: audio-ptt-sequencing ............................   Passed   78.01 sec
+
+100% tests passed out of 31
+
+Total Test time (real) =  78.02 sec

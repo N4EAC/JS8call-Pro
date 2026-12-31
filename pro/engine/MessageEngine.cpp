@@ -42,6 +42,7 @@ std::optional<Activity> MessageEngine::accept(const JS8::Event::Decoded& decoded
         buffer = {}; buffer.activity.messageId = nextId_++; buffer.activity.utcMs = utcMs;
     }
     auto& a = buffer.activity;
+    a.compoundBuffered=a.compoundBuffered||(!unpacked.heartbeat&&!unpacked.compound.empty());
     if(buffer.lastMs&&utcMs-buffer.lastMs>mode(static_cast<Speed>(decoded.mode)).periodSeconds*1500LL)a.sequenceValid=false;
     a.frameText=unpacked.text;a.bits=decoded.type;a.observedMs=observedMs?observedMs:utcMs;a.replay=replay;
     a.lastUtcMs = utcMs; a.offsetHz = offset; a.snr = decoded.snr;

@@ -22,6 +22,7 @@ struct Activity {
     std::int64_t ackUtc=0,cqUtc=0;
     std::int64_t observedMs=0;
     bool missingFrame=false;
+    bool compoundBuffered=false; // Transient receive assembly; not a profile setting.
 };
 class MessageEngine {
 public:

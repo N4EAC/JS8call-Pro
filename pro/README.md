@@ -1,7 +1,7 @@
-# JS8call Pro 0.21.5
+# JS8call Pro 0.21.5 — BETA 1
 
-This directory is the wxWidgets client. See the [project overview](../README.md), [build instructions](../docs/BUILDING.md), [BETA 1 notes](../docs/BETA-1.md) and [source provenance](../docs/PROVENANCE.md).
+The wxWidgets client is built from this directory. See the [project overview](../README.md), [build instructions](../docs/BUILDING.md) and [BETA 1 notes](../docs/BETA-1.md).
 
-The BETA 1 source retains the tested 0.21.5 TCI implementation. Pending 0.21.6 transport experiments are excluded. The UI update adds the smaller waterfall, paired gain controls, console font selection and incremental ordered conversation rendering. CW ID is inactive.
+Revision `v0.21.5-beta.1.2` includes seven parity corrections covering relayed stored-message queries and aliases, portable-callsign matching, exact/base/group inbox offers, heartbeat receive-buffer guards, upstream TX priority/timestamp ordering and latest-frame band-activity API snapshots. [Review, tests and source patch](../docs/js8call-pro/BETA-1-PARITY-REVIEW.md).
 
-BETA 1 revision `v0.21.5-beta.1.1` resolves the optimized reporting linker error with an out-of-line SpotClient destructor. The downloadable build now uses Release; all 25 tests pass in Release, Debug and ASan/UBSan configurations. Runtime UI/audio/TCI behavior and saved preferences are unchanged.
+All 31 tests pass in optimized Release, Debug and ASan/UBSan (leak detection disabled). Wire encoding, modem, audio/TCI transport, fonts, panel layout and saved settings schema are unchanged. CW ID remains inactive. Pending 0.21.6 TCI experiments remain excluded. The optimized reporting-destructor linker fix is retained.

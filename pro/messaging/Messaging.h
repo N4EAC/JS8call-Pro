@@ -22,11 +22,13 @@ struct MessagingContext {
     std::string selectedCall;
     bool armed=false,monitoring=false,busy=false,replay=false,radioReady=false;
 };
+// Match MainWindow's PriorityLow / PriorityNormal / PriorityHigh.
+inline constexpr int messagePriorityLow=10,messagePriorityNormal=100,messagePriorityHigh=1000;
 struct PendingMessage {
     std::uint64_t id=0;
     std::string text,reason,recipient;
-    int priority=50,offsetHz=-1;
-    std::int64_t dueMs=0,expiresMs=0,approvalDeadlineMs=0,deliveryId=0,dialHz=0;
+    int priority=messagePriorityNormal,offsetHz=-1;
+    std::int64_t dueMs=0,expiresMs=0,approvalDeadlineMs=0,deliveryId=0,dialHz=0,queuedMs=0;
     std::string stationCall;
     bool approved=true,requiresAuto=true,manual=false;
 };
@@ -75,7 +77,7 @@ private:
     std::int64_t schedule(std::int64_t nowMs,int minutes,Speed);
     bool offsetFree(int,const MessagingContext&,std::int64_t) const;
     int heartbeatOffset(const MessagingContext&,std::int64_t nowMs,bool acknowledgment=false);
-    void queue(std::string text,std::string reason,const MessagingContext&,std::int64_t nowMs,int priority=50,std::int64_t delivery=0,std::string recipient={},bool manual=false,int offset=-1);
+    void queue(std::string text,std::string reason,const MessagingContext&,std::int64_t nowMs,int priority=messagePriorityNormal,std::int64_t delivery=0,std::string recipient={},bool manual=false,int offset=-1);
     void command(const Activity&,const MessagingContext&,std::int64_t nowMs,const std::string& route={},int depth=0);
     mutable std::recursive_mutex mutex_;
     std::shared_ptr<MessageStore> store_;
@@ -92,6 +94,8 @@ private:
     int allcallCost_=0;
     std::map<std::string,std::int64_t> seen_;
     std::map<std::uint64_t,std::int64_t> receiving_;
+    // HB ACKs require all directed-message buffers to be closed, not only ours.
+    std::map<std::uint64_t,std::int64_t> directedReceiving_;
     std::mt19937 random_;
     std::uint64_t nextId_=1;
     std::int64_t nextHeartbeat_=0,nextCq_=0,lastUser_=0,lastTxMs_=0;
