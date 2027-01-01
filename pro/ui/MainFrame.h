@@ -2,6 +2,7 @@
 #pragma once
 #include "core/Station.h"
 #include "core/Appearance.h"
+#include "core/TextReveal.h"
 #include "engine/RadioEngine.h"
 #include "network/Api.h"
 #include "reporting/Reporting.h"
@@ -13,6 +14,7 @@
 #include <wx/weakref.h>
 #include <functional>
 #include <map>
+#include <set>
 
 class wxConfigBase;
 class wxMenu;
@@ -145,7 +147,7 @@ private:
     UiPreferences preferences_;
     MessagingSettings initialMessaging_;
     std::int64_t lastOwnTransmitMs_ = 0;
-    bool multiDecode_ = false;
+    bool multiDecode_ = true;
     bool autoSync_=false;
     int syncDecodesLeft_=0,driftAverage_=0,driftObservations_=0;
     DecodeTelemetry decodeTelemetry_;
@@ -158,6 +160,12 @@ private:
     std::map<std::pair<int,int>, Activity> bandActivity_;
     std::map<std::string, Activity> callActivity_;
     std::vector<Activity> transcript_;
+    TextReveal receiveReveal_;
+    std::set<std::uint64_t> receiveVisibleIds_;
+    bool firstReceiveRender_=true,receiveFilter_=true;
+    int receiveSelection_=-1;
+    std::int64_t receiveDial_=0;
+    std::string receiveCall_,decodedReceiveText_;
     bool smokeTest_;
     bool startupTxPending_=false,startupRxPending_=false;std::int64_t lastMonitoredDial_=0;
     bool inputPermissionPending_=false;
@@ -173,6 +181,7 @@ private:
     std::function<void(wxString)> switchRig_;
     std::function<void(wxString)> switchProfile_;
     wxTimer timer_{this};
+    wxTimer receivePrinterTimer_{this};
     wxLongLong_t lastAgeSecond_ = 0;
     wxPanel* root_ = nullptr;
     wxPanel* frequencyPane_ = nullptr;

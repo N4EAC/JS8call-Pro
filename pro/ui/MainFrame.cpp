@@ -15,6 +15,7 @@
 #include "core/Frequency.h"
 #include "core/Profiles.h"
 #include "core/PanelLayout.h"
+#include "core/ReceiveView.h"
 #include "import/OriginalImport.h"
 #include "audio/Permission.h"
 #include "core/Keyboard.h"
@@ -195,7 +196,8 @@ MainFrame::MainFrame(bool smokeTest,const wxString& profileRoot,const wxString& 
     root_->SetSizer(layout);
     root_->Bind(wxEVT_SIZE,[this](wxSizeEvent& e){schedulePanelFit();e.Skip();});
     auto* frameLayout = new wxBoxSizer(wxVERTICAL); frameLayout->Add(root_, 1, wxEXPAND); SetSizer(frameLayout);
-    Bind(wxEVT_TIMER, [this](wxTimerEvent&) { tick(); }); timer_.Start(100);
+    Bind(wxEVT_TIMER, [this](wxTimerEvent&) { tick(); },timer_.GetId()); timer_.Start(100);
+    Bind(wxEVT_TIMER,[this](wxTimerEvent&){if(receiveReveal_.advance())renderTranscript();},receivePrinterTimer_.GetId());receivePrinterTimer_.Start(receiveCharacterIntervalMs);
     Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& e) {
         engine_.noteUserActivity();
         auto* focus=wxWindow::FindFocus();const int key=e.GetKeyCode();KeyInput input;input.character=key==WXK_RETURN||key==WXK_NUMPAD_ENTER?13:key==WXK_ESCAPE?27:key==WXK_ADD?'+':key==WXK_SUBTRACT?'-':key;input.function=key>=WXK_F1&&key<=WXK_F12?key-WXK_F1+1:0;input.control=e.ControlDown()||e.CmdDown();input.alt=e.AltDown();input.shift=e.ShiftDown();input.composer=focus==composer_;input.editable=composer_->IsEditable();input.waterfall=focus&&(focus==waterfallPane_||waterfallPane_->IsDescendant(focus));
@@ -205,7 +207,7 @@ MainFrame::MainFrame(bool smokeTest,const wxString& profileRoot,const wxString& 
         e.Skip();
     });
     Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent& e) {
-        timer_.Stop();if(replyConfirmation_)replyConfirmation_->withdraw(); engine_.stop();
+        timer_.Stop();receivePrinterTimer_.Stop();if(replyConfirmation_)replyConfirmation_->withdraw(); engine_.stop();
         if (!smokeTest_){sessionSave();saveSettings();} e.Skip();
     });
     configureEngine(); renderActivities();renderTranscript();refreshState(); applyFonts(); setTheme(preferences_.theme); tick(); Centre();
@@ -348,7 +350,7 @@ void MainFrame::buildMenus() {
         case HeartbeatNow: { engine_.noteUserActivity();const auto result=engine_.queueHeartbeat();SetStatusText(wxString::FromUTF8(result.message));break; }
         case CqNow: sendCqNow(); break;
         case EnhancedRx: preferences_.enhancedDecoder=e.IsChecked();configureEngine();refreshState();if(!smokeTest_)saveSettings();break;
-        case MultiDecode: multiDecode_ = e.IsChecked(); configureEngine(); break;
+        case MultiDecode: multiDecode_ = e.IsChecked(); configureEngine();refreshState();if(!smokeTest_)saveSettings();break;
         case LightTheme: setTheme(UiTheme::Light); break;
         case DarkTheme: setTheme(UiTheme::Dark); break;
         case ConsoleFonts: fontSettings(); break;
@@ -462,7 +464,7 @@ wxPanel* MainFrame::buildOperatingControls(wxWindow* parent) {
     button(panel, row, "Options ▾", [this, panel] {
         wxMenu menu;
         const int multi = wxWindow::NewControlId(); menu.AppendCheckItem(multi,"MULTI — simultaneous decoding")->Check(multiDecode_);
-        menu.Bind(wxEVT_MENU,[this](wxCommandEvent& e) { multiDecode_ = e.IsChecked(); GetMenuBar()->Check(MultiDecode,multiDecode_); configureEngine(); },multi);
+        menu.Bind(wxEVT_MENU,[this](wxCommandEvent& e) { multiDecode_ = e.IsChecked(); configureEngine();refreshState();if(!smokeTest_)saveSettings(); },multi);
         const int enhanced=wxWindow::NewControlId();menu.AppendCheckItem(enhanced,"Enhanced RX search — more CPU")->Check(preferences_.enhancedDecoder);
         menu.Bind(wxEVT_MENU,[this](wxCommandEvent& e){preferences_.enhancedDecoder=e.IsChecked();GetMenuBar()->Check(EnhancedRx,preferences_.enhancedDecoder);configureEngine();refreshState();if(!smokeTest_)saveSettings();},enhanced);
         const auto state=engine_.messagingStatus().settings;
@@ -542,6 +544,7 @@ wxPanel* MainFrame::buildActivities(wxWindow* parent) {
 wxPanel* MainFrame::buildComposition(wxWindow* parent) {
     auto* panel = surface(parent); auto* layout = new wxBoxSizer(wxVERTICAL);auto* heading=label(panel,"TRANSMIT");heading->SetFont(GetFont().Bold());layout->Add(heading,0,wxLEFT|wxTOP|wxBOTTOM,FromDIP(6));
     composer_ = new wxTextCtrl(panel, wxID_ANY, {}, wxDefaultPosition, FromDIP(wxSize(-1, 34)), wxTE_MULTILINE);
+    composer_->ForceUpper();
     composer_->ChangeValue(wxString::FromUTF8(station_.state().draft));
     composer_->SetHint("Compose a message · enable TX audio before sending");
     composer_->SetFont(wxFontInfo(12).Family(wxFONTFAMILY_TELETYPE));
@@ -914,16 +917,30 @@ void MainFrame::renderActivities() {
     if(hasSelection&&(!selectedBand||hadCallSelection))callTable_->SelectRow(selected);callTable_->Thaw();fitTable(bandTable_,5);fitTable(callTable_,0);renderingActivities_=false;
 }
 void MainFrame::renderTranscript() {
-    wxString text=wxString::FromUTF8(importedTranscript_);if(!text.empty())text+="\n";
+    // Legacy text imports lack recipient and frequency metadata. Keep them in
+    // saved history, but do not leak unclassifiable traffic into this view.
+    wxString text=receiveFilter_?wxString{}:wxString::FromUTF8(importedTranscript_);if(!text.empty())text+="\n";
+    wxString full=text;std::vector<RevealLine> lines;std::vector<const Activity*> visible;std::set<std::uint64_t> retained;
+    const auto& selected=station_.state();const bool changed=receiveSelection_!=selected.offsetHz||receiveDial_!=selected.requestedDialHz||receiveCall_!=selected.settings.callsign;
+    receiveSelection_=selected.offsetHz;receiveDial_=selected.requestedDialHz;receiveCall_=selected.settings.callsign;
     for (const auto& a : transcript_) {
-        const auto time = wxDateTime(wxLongLong(a.utcMs)).ToUTC().Format("%H:%M:%S");
-        text += "[" + time + "] " + wxString::FromUTF8(wireText(a.text));
-        if (!a.checksumValid) text += " [checksum failed]";
-        else if(!a.sequenceValid)text+=" "+wxString::FromUTF8(preferences_.mfi);
-        else if (a.complete) text += "  "+wxString::FromUTF8(preferences_.eot);
-        if (a.lowConfidence) text += " [low confidence]";
-        text += "\n";
+        retained.insert(a.messageId);
+        if(receiveFilter_){
+            if(receiveInView(a,selected))receiveVisibleIds_.insert(a.messageId);
+            if(!receiveVisibleIds_.contains(a.messageId))continue;
+        }
+        wxString body=wxString::FromUTF8(wireText(a.text));
+        if(!a.checksumValid)body+=" [checksum failed]";else if(!a.sequenceValid)body+=" "+wxString::FromUTF8(preferences_.mfi);else if(a.complete)body+="  "+wxString::FromUTF8(preferences_.eot);
+        if(a.lowConfidence)body+=" [low confidence]";
+        lines.push_back({a.messageId,body.ToStdString(wxConvUTF8),!a.transmitted&&!firstReceiveRender_&&!changed});visible.push_back(&a);
     }
+    std::erase_if(receiveVisibleIds_,[&](auto id){return !retained.contains(id);});
+    receiveReveal_.sync(lines);firstReceiveRender_=false;
+    for(std::size_t i=0;i<visible.size();++i){const auto& a=*visible[i];const auto prefix="["+wxDateTime(wxLongLong(a.utcMs)).ToUTC().Format("%H:%M:%S")+"] ";
+        full+=prefix+wxString::FromUTF8(lines[i].text)+"\n";
+        const auto shown=receiveReveal_.visible(a.messageId);if(!shown.empty())text+=prefix+wxString::FromUTF8(shown)+"\n";
+    }
+    decodedReceiveText_=full.ToStdString(wxConvUTF8);
     const auto insertion = receive_->GetInsertionPoint();
     const bool atEnd = !receive_->HasFocus() || insertion == receive_->GetLastPosition();
     const auto previous=receive_->GetValue();
@@ -947,8 +964,10 @@ void MainFrame::renderTranscript() {
     }
 }
 void MainFrame::refreshState() {
+    GetMenuBar()->Check(MultiDecode,multiDecode_);
     GetMenuBar()->Check(HoppingEnabled,hoppingEnabled_);
     const auto& s = station_.state();
+    if(receive_&&(receiveSelection_!=s.offsetHz||receiveDial_!=s.requestedDialHz||receiveCall_!=s.settings.callsign))renderTranscript();
     for(std::size_t i=0;i<modes.size();++i)GetMenuBar()->Check(ModeNormal+i,modes[i].speed==s.speed);
     dial_->ChangeValue(wxString::FromUTF8(formatDial(s.requestedDialHz)));
     int index = static_cast<int>(frequencies_.size());
@@ -1048,7 +1067,7 @@ void MainFrame::tick() {
     }
 }
 void MainFrame::draft(const wxString& text) {
-    composer_->SetValue(text); composer_->SetFocus(); composer_->SetInsertionPointEnd();
+    composer_->SetValue(text.Upper()); composer_->SetFocus(); composer_->SetInsertionPointEnd();
     SetStatusText("Draft prepared.");
 }
 void MainFrame::rebuildBands(){frequencies_=frequenciesForRegion(withGhostNetPresets(frequencyPresets(preferences_.frequencies)),preferences_.region);band_->Clear();for(const auto& f:frequencies_)band_->Append(wxString::FromUTF8(f.name));band_->Append("Custom");}
@@ -1119,7 +1138,7 @@ void MainFrame::activityMenu(bool calls){
     const_cast<wxDataViewListCtrl*>(table)->PopupMenu(&menu);
 }
 ApiState MainFrame::apiState() const {
-    ApiState state;state.tuning=engine_.status().tuning;state.armed=engine_.status().armed;state.spot=reportingSettings_.enabled;state.station=station_.state();state.station.offsetHz=automaticTxOffset_.value_or(state.station.offsetHz);state.selected=selectedCall_;state.rxText=receive_->GetValue().ToStdString(wxConvUTF8);state.store=engine_.messageStore();
+    ApiState state;state.tuning=engine_.status().tuning;state.armed=engine_.status().armed;state.spot=reportingSettings_.enabled;state.station=station_.state();state.station.offsetHz=automaticTxOffset_.value_or(state.station.offsetHz);state.selected=selectedCall_;state.rxText=decodedReceiveText_;state.store=engine_.messageStore();
     const auto status=engine_.status();state.messaging=engine_.messagingStatus();state.monitoring=status.monitoring;state.multiDecoder=multiDecode_;state.enhancedRx=preferences_.enhancedDecoder;
     state.ptt=engine_.rigState().ptt||status.transmitting;state.transmittingText=station_.state().draft;
     state.queueDepth=static_cast<int>(state.messaging.pending.size());if(!state.queueDepth&&status.framesRemaining&&!status.tuning)state.queueDepth=1;
@@ -1215,7 +1234,7 @@ void MainFrame::handleApiRequest(const ApiRequest& request) {
 }
 void MainFrame::sendCqNow() {
     clearSelectedStation();configureEngine();
-    compose(wxString::FromUTF8(engine_.expandMessage(engine_.messagingStatus().settings.cqText)));
+    compose(wxString::FromUTF8(engine_.expandMessage(cqMessageTemplate(engine_.messagingStatus().settings.cqText))));
 }
 void MainFrame::cqButton() {
     engine_.noteUserActivity();const auto prefs=engine_.messagingStatus().settings;
@@ -1363,6 +1382,7 @@ void MainFrame::openSettings() {
 }
 void MainFrame::loadSettings() {
     auto* config = wxConfigBase::Get(false); if (!config) return;
+    multiDecode_=config->ReadBool("decode/multi",true);
     hoppingEnabled_=config->ReadBool("hopping/enabled",false);try{hopWindows_=parseHopSchedule(config->Read("hopping/schedule","").ToStdString());}catch(...){hoppingEnabled_=false;}
     StationSettings settings;
     settings.callsign = config->Read("station/callsign", "").ToStdString(wxConvUTF8);
@@ -1440,6 +1460,7 @@ void MainFrame::loadSettings() {
 }
 void MainFrame::saveSettings() {
     auto* config = wxConfigBase::Get(false); if (!config) return;
+    config->Write("decode/multi",multiDecode_);
     if(root_&&layoutReady_){savePanelSizes(*config);for(const auto& [key,pane]:std::initializer_list<std::pair<const char*,wxWindow*>>{{"frequency",frequencyPane_},{"waterfall",waterfallPane_},{"waterfallControls",waterfallControls_},{"timingControls",timingControls_}})config->Write("layout/"+wxString(key),pane->IsShown());config->Write("layout/band",bandVisible_);config->Write("layout/calls",callsVisible_);config->Write("layout/status",GetStatusBar()->IsShown());config->Write("layout/tooltips",GetMenuBar()->IsChecked(Tooltips));if(!IsMaximized()){const auto size=ToDIP(GetClientSize());config->Write("layout/width",size.x);config->Write("layout/height",size.y);}config->Write("layout/maximized",IsMaximized());if(activities_->IsSplit()&&activities_->GetClientSize().x)config->Write("layout/leftSash",activities_->GetSashPosition()*1000/activities_->GetClientSize().x);if(chatCalls_->IsSplit()&&chatCalls_->GetClientSize().x)config->Write("layout/rightSash",chatCalls_->GetSashPosition()*1000/chatCalls_->GetClientSize().x);if(chatText_->GetClientSize().y)config->Write("layout/chatSash",chatText_->GetSashPosition()*1000/chatText_->GetClientSize().y);for(const auto& [table,key]:std::initializer_list<std::pair<wxDataViewListCtrl*,const char*>>{{bandTable_,"layout/bandHidden"},{callTable_,"layout/callHidden"}}){long mask=0;for(unsigned i=0;i<table->GetColumnCount();++i)if(table->GetColumn(i)->IsHidden())mask|=1L<<i;config->Write(key,mask);}}
     config->Write("hopping/enabled",hoppingEnabled_);config->Write("hopping/schedule",wxString::FromUTF8(hopSchedule(hopWindows_)));
     const auto& s = station_.state();
@@ -1503,6 +1524,10 @@ void MainFrame::saveSettings() {
     config->Flush();
 }
 bool MainFrame::smokeCheck() {
+    // Legacy smoke fixtures verify immediate transcript assembly. Exercise the
+    // production filter and reveal timing separately below and in offline tests.
+    struct RestoreReceive {MainFrame* frame;~RestoreReceive(){frame->receiveFilter_=true;frame->receiveReveal_.immediate(false);}} restoreReceive{this};
+    receiveFilter_=false;receiveReveal_.immediate(true);
     const auto fail = [](int line) { std::fprintf(stderr,"UI smoke assertion failed at MainFrame.cpp:%d\n",line); return false; };
     if(!slotProgress_||slotProgress_->timing().active||slotProgress_->timing().elapsedMs!=0||slotProgress_->GetSize().x<FromDIP(150))return fail(__LINE__);
     if (!GetIcon().IsOk() || speed_->GetCount() != 4 || !GetMenuBar()->FindItem(ModeNormal)) return fail(__LINE__);
@@ -1819,6 +1844,25 @@ bool MainFrame::smokeCheck() {
     const bool originalFrequencyShown=frequencyPane_->IsShown();keyboardCommand(FrequencyPane);if(frequencyPane_->IsShown()==originalFrequencyShown)return fail(__LINE__);keyboardCommand(FrequencyPane);
     bandHoppingSettings();importOriginal();keyboardHelp();waterfallSettings();configurations();qsoDialog(this,engine_.messageStore(),{},preferences_.theme,true);
     preferences_ = old; setTheme(old.theme); applyFonts();
+    {
+        const auto savedTranscript=transcript_;const auto savedOffset=station_.state().offsetHz;
+        const auto savedStation=station_.state().settings;const auto savedImported=importedTranscript_;
+        station_.configure({"N4EAC/P","FM18","",""});station_.dispatch({Operation::SetOffset,1500});
+        receiveFilter_=true;receiveReveal_.immediate(false);transcript_.clear();importedTranscript_="UNCLASSIFIED IMPORT";renderTranscript();
+        Activity selected;selected.messageId=99001;selected.utcMs=wxGetUTCTimeMillis().GetValue();selected.offsetHz=1500;selected.text="SELECTED";
+        auto addressed=selected;addressed.messageId=99002;addressed.offsetHz=2300;addressed.to="N4EAC";addressed.text="ADDRESSED";
+        auto unrelated=addressed;unrelated.messageId=99003;unrelated.to="K1ABC";unrelated.text="UNRELATED";
+        transcript_={selected,addressed,unrelated};renderTranscript();
+        const auto decoded=wxString::FromUTF8(decodedReceiveText_);
+        if(!receive_->IsEmpty()||!decoded.Contains("SELECTED")||!decoded.Contains("ADDRESSED")||decoded.Contains("UNRELATED")||decoded.Contains("UNCLASSIFIED"))return fail(__LINE__);
+        receiveReveal_.advance();renderTranscript();if(!receive_->GetValue().EndsWith("S\n"))return fail(__LINE__);
+        station_.dispatch({Operation::SetOffset,2300});refreshState();
+        if(!receive_->GetValue().Contains("SELECTED")||!receive_->GetValue().Contains("ADDRESSED")||!receive_->GetValue().Contains("UNRELATED")||transcript_.size()!=3)return fail(__LINE__);
+        auto later=selected;later.messageId=99004;later.text="LATER OFFCHANNEL";transcript_.push_back(later);renderTranscript();
+        if(decodedReceiveText_.find(later.text)!=std::string::npos)return fail(__LINE__);
+        station_.configure(savedStation);station_.dispatch({Operation::SetOffset,savedOffset});
+        transcript_=savedTranscript;importedTranscript_=savedImported;refreshState();
+    }
     return activities_->IsSplit()&&chatCalls_->IsSplit()&&chatText_->IsSplit() && !engine_.status().monitoring && !engine_.status().armed && !station_.dispatch({Operation::Send}).ok;
 }
 void MainFrame::keyboardCommand(int id){auto* item=GetMenuBar()->FindItem(id);if(!item||!item->IsEnabled())return;wxCommandEvent event(wxEVT_MENU,id);if(item->IsCheckable()){const bool value=!item->IsChecked();item->Check(value);event.SetInt(value);}GetEventHandler()->ProcessEvent(event);}

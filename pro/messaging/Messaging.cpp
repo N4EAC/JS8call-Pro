@@ -30,6 +30,11 @@ std::vector<std::string> relayPath(const std::string& from,const std::string& bo
 }
 std::string join(const std::vector<std::string>& values,const char* separator) { std::string out;for(const auto& v:values){if(!out.empty())out+=separator;out+=v;}return out; }
 }
+std::string cqMessageTemplate(const std::string& source){
+    auto text=upper(trim(source));std::size_t at=0;
+    while((at=text.find("CQCQCQ",at))!=std::string::npos){text.replace(at,6,"CQ CQ CQ");at+=8;}
+    return text.empty()?"CQ CQ CQ <MYGRID4>":text;
+}
 bool validGroupAddress(const std::string& call){return call.size()>1&&call.size()<=9&&call.front()=='@'&&std::all_of(call.begin()+1,call.end(),[](unsigned char c){return (c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='/';});}
 void setGroupSubscription(MessagingSettings& settings,const std::string& address,bool enabled){
     const auto call=upper(trim(address));if(!validGroupAddress(call))throw std::invalid_argument("Enter a valid @GROUP (2–9 characters).");
@@ -186,7 +191,7 @@ void MessagingService::command(const Activity& a,const MessagingContext& c,std::
     const auto body=trim(a.payload),replyTo=route.empty() ? a.from : route;
     const auto path=relayPath(a.from,body);const auto routePath=join(path,">");const auto origin=route.empty() ? a.from : route.substr(route.find_last_of('>')+1);
     const auto storeMessage=[&](std::string type,std::string to,std::string text) {
-        InboxItem item;item.type=type;item.from=a.from;item.to=std::move(to);item.text=std::move(text);item.path=route.empty() ? routePath : route;item.grid=a.grid;item.command=a.command;
+        InboxItem item;item.type=type;item.from=a.from;item.to=std::move(to);item.text=std::move(text);item.path=route.empty() ? routePath : route;item.grid=a.grid;item.command=a.command==" MSG"?" MSG ":a.command;
         item.utcMs=a.utcMs;item.dialHz=c.station.requestedDialHz;item.offsetHz=a.offsetHz;item.snr=a.snr;item.speed=a.speed;item.driftSeconds=a.driftSeconds;
         return store_->put(item,identity(a)+"|"+type);
     };
@@ -261,7 +266,7 @@ std::optional<PendingMessage> MessagingService::next(const MessagingContext& c,s
         const int offset=heartbeatOffset(c,now);if(offset!=-2)queue(c.station.settings.callsign+": "+expand(settings_.heartbeatText.empty() ? "HEARTBEAT <MYGRID4>" : settings_.heartbeatText,c,now),"Heartbeat",c,now,messagePriorityLow+1,0,{},false,offset);
         nextHeartbeat_=schedule(now,settings_.heartbeatMinutes,c.station.speed);
     }
-    if(!c.replay&&!watchdog_&&!qsoPause&&settings_.cqEnabled&&settings_.cqMinutes>0&&nextCq_&&now>=nextCq_) { queue(expand(settings_.cqText,c,now),"CQ",c,now,messagePriorityLow);nextCq_=schedule(now,settings_.cqMinutes,c.station.speed); }
+    if(!c.replay&&!watchdog_&&!qsoPause&&settings_.cqEnabled&&settings_.cqMinutes>0&&nextCq_&&now>=nextCq_) { queue(expand(cqMessageTemplate(settings_.cqText),c,now),"CQ",c,now,messagePriorityLow);nextCq_=schedule(now,settings_.cqMinutes,c.station.speed); }
     if(!baseReady)return {};
     std::stable_sort(pending_.begin(),pending_.end(),higherPriority);
     for(auto i=pending_.begin();i!=pending_.end();++i) {

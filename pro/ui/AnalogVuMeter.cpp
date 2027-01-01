@@ -6,51 +6,64 @@
 #include <cmath>
 #include <memory>
 namespace js8pro {
-AnalogVuMeter::AnalogVuMeter(wxWindow* parent):wxPanel(parent,wxID_ANY,wxDefaultPosition,parent->FromDIP(wxSize(174,96))) {
-    SetMinSize(FromDIP(wxSize(174,96))); SetMaxSize(FromDIP(wxSize(174,96)));
-    SetBackgroundStyle(wxBG_STYLE_PAINT);
-    SetToolTip("Audio input · 0 VU = −18 dBFS. Red needle follows the measured RMS level.");
+namespace {
+constexpr double pi=3.14159265358979323846;
+double deflection(double vu){return std::clamp((std::pow(10.0,vu/20)-.1)/(std::pow(10.0,3.0/20)-.1),0.0,1.0);}
+double angle(double position){return (-158+136*position)*pi/180;}
+}
+AnalogVuMeter::AnalogVuMeter(wxWindow* parent):wxPanel(parent,wxID_ANY,wxDefaultPosition,parent->FromDIP(wxSize(174,96))){
+    SetMinSize(FromDIP(wxSize(174,96)));SetMaxSize(FromDIP(wxSize(174,96)));SetBackgroundStyle(wxBG_STYLE_PAINT);
+    SetToolTip("Audio input · 0 VU = −18 dBFS RMS. Damped analog needle; clip LED holds for 1.2 seconds.");
     Bind(wxEVT_PAINT,&AnalogVuMeter::paint,this);
-    Bind(wxEVT_TIMER,[this](wxTimerEvent&) {
-        if(std::chrono::steady_clock::now()-last_>std::chrono::milliseconds(600)) target_=-120;
-        displayed_+=(target_-displayed_)*(target_>displayed_ ? .5f : .09f); Refresh(false);
-    }); timer_.Start(25);
+    Bind(wxEVT_TIMER,[this](wxTimerEvent&){
+        if(std::chrono::steady_clock::now()-last_>std::chrono::milliseconds(600))target_=-120;
+        const auto desired=deflection(target_+(transmitting_?6:18));
+        velocity_+=float((desired-needle_)*180-24*velocity_)*.025f;
+        needle_=std::clamp(needle_+velocity_*.025f,0.f,1.f);Refresh(false);
+    });timer_.Start(25);
 }
-AnalogVuMeter::~AnalogVuMeter() { timer_.Stop(); }
-void AnalogVuMeter::setTransmitting(bool tx) {
+AnalogVuMeter::~AnalogVuMeter(){timer_.Stop();}
+void AnalogVuMeter::setTransmitting(bool tx){
     if(transmitting_==tx)return;
-    transmitting_=tx;target_=displayed_=-120;clipUntil_={};
-    SetToolTip(tx?"Local TX audio after output attenuation; 0 VU = −6 dBFS RMS. Not RF feedback. RX and TX level knobs are below.":"Audio input · 0 VU = −18 dBFS. Red needle follows the measured RMS level.");
-    Refresh(false);
+    transmitting_=tx;target_=-120;needle_=velocity_=0;clipUntil_={};
+    SetToolTip(tx?"TX audio after output attenuation · 0 VU = −6 dBFS RMS. This measures audio samples, not RF power.":"Audio input · 0 VU = −18 dBFS RMS. Damped analog needle; clip LED holds for 1.2 seconds.");Refresh(false);
 }
-void AnalogVuMeter::setLevel(float value,bool clipped) {
-    target_=std::isfinite(value) ? std::clamp(value,-120.0f,0.0f) : -120; last_=std::chrono::steady_clock::now();
+void AnalogVuMeter::setLevel(float value,bool clipped){
+    target_=std::isfinite(value)?std::clamp(value,-120.f,0.f):-120;last_=std::chrono::steady_clock::now();
     if(clipped)clipUntil_=last_+std::chrono::milliseconds(1200);
 }
-void AnalogVuMeter::paint(wxPaintEvent&) {
-    wxBufferedPaintDC dc(this); dc.SetBackground(wxBrush(wxColour(15,18,23))); dc.Clear();
-    auto graphics=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::Create(dc)); if(!graphics)return;
-    auto& g=*graphics; const auto size=GetClientSize();
-    const double w=size.x,h=size.y,cx=w/2,cy=h*.85,r=std::min(w*.44,h*.63);
-    g.SetPen(wxPen(wxColour(67,75,88),1)); g.SetBrush(wxBrush(wxColour(19,23,30))); g.DrawRoundedRectangle(1,1,w-2,h-2,FromDIP(5));
-    g.SetFont(wxFontInfo(8).Bold(),wxColour(220,225,235)); g.DrawText(transmitting_?"TX LOCAL":"INPUT",FromDIP(7),FromDIP(5));
-    const bool clipped=std::chrono::steady_clock::now()<clipUntil_;
-    g.SetFont(wxFontInfo(7).Bold(),clipped?wxColour(255,111,116):wxColour(167,180,196));g.DrawText("CLIP",w-FromDIP(42),FromDIP(6));
-    g.SetPen(wxPen(clipped?wxColour(255,146,151):wxColour(111,48,55),1));g.SetBrush(wxBrush(clipped?wxColour(255,39,52):wxColour(63,24,31)));g.DrawEllipse(w-FromDIP(14),FromDIP(6),FromDIP(7),FromDIP(7));
-    const auto angle=[](double vu) { return (-145+(std::clamp(vu,-30.0,3.0)+30)/33*110)*3.14159265358979323846/180; };
-    auto arc=g.CreatePath();
-    for(int i=0;i<=110;++i) { const double a=(-145+i)*3.14159265358979323846/180; if(!i)arc.MoveToPoint(cx+r*std::cos(a),cy+r*std::sin(a));else arc.AddLineToPoint(cx+r*std::cos(a),cy+r*std::sin(a)); }
-    g.SetPen(wxPen(wxColour(157,168,185),1));g.StrokePath(arc);
-    for(const int value:{-30,-20,-10,-5,0,3}) {
-        const auto a=angle(value); const bool red=value>=0;
-        g.SetPen(wxPen(red ? wxColour(235,67,72) : wxColour(195,204,216),1)); g.StrokeLine(cx+r*std::cos(a),cy+r*std::sin(a),cx+(r-FromDIP(6))*std::cos(a),cy+(r-FromDIP(6))*std::sin(a));
-        g.SetFont(wxFontInfo(7),red ? wxColour(255,104,108) : wxColour(218,225,235));
-        const auto text=wxString::Format("%d",value); double tw,th;g.GetTextExtent(text,&tw,&th);
-        g.DrawText(text,cx+(r+FromDIP(9))*std::cos(a)-tw/2,cy+(r+FromDIP(9))*std::sin(a)-th/2);
+void AnalogVuMeter::paint(wxPaintEvent&){
+    wxAutoBufferedPaintDC dc(this);dc.SetBackground(wxBrush(wxColour(15,18,23)));dc.Clear();
+    auto graphics=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::Create(dc));if(!graphics)return;
+    auto& g=*graphics;const auto size=GetClientSize();g.Scale(size.x/174.0,size.y/96.0);
+    const double w=174,h=96,cx=87,cy=89,r=62;
+    g.SetPen(wxPen(wxColour(96,102,108),1));g.SetBrush(g.CreateLinearGradientBrush(0,0,0,h,wxColour(86,92,98),wxColour(19,22,26)));g.DrawRoundedRectangle(.5,.5,w-1,h-1,7);
+    g.SetPen(wxPen(wxColour(5,7,9),1));g.SetBrush(wxBrush(wxColour(7,10,12)));g.DrawRoundedRectangle(3,3,w-6,h-6,5);
+    g.SetPen(wxPen(wxColour(57,63,65),1));g.SetBrush(g.CreateLinearGradientBrush(0,6,0,h-9,wxColour(43,48,48),wxColour(16,22,24)));g.DrawRoundedRectangle(6,6,w-12,h-12,4);
+    const auto point=[&](double pos,double radius){const auto a=angle(pos);return wxPoint2DDouble(cx+radius*std::cos(a),cy+radius*std::sin(a));};
+    const auto arc=[&](double start,double end,double radius,const wxColour& color,double width){auto p=g.CreatePath();for(int n=0;n<=80;++n){const auto q=point(start+(end-start)*n/80,radius);if(!n)p.MoveToPoint(q);else p.AddLineToPoint(q);}g.SetPen(wxPen(color,width));g.StrokePath(p);};
+    arc(0,1,r,wxColour(204,200,178),1);arc(deflection(0),1,r,wxColour(210,65,51),3);arc(0,1,r-10,wxColour(98,111,110),1);
+    for(const int value:{-20,-15,-10,-7,-5,-3,-2,-1,0,1,2,3}){
+        const auto pos=deflection(value);const auto outer=point(pos,r),inner=point(pos,r-(value==0?8:5));const bool red=value>=0;
+        g.SetPen(wxPen(red?wxColour(239,96,75):wxColour(221,216,194),value==0?2:1));g.StrokeLine(outer.m_x,outer.m_y,inner.m_x,inner.m_y);
+        if(value==-15||value==-2||value==1||value==2)continue;
+        g.SetFont(wxFontInfo(7).FaceName("Arial"),red?wxColour(248,121,100):wxColour(222,219,200));
+        const auto label=wxString::Format(value>0?"+%d":"%d",value);double tw,th;g.GetTextExtent(label,&tw,&th);const auto q=point(pos,r+9);g.DrawText(label,q.m_x-tw/2,q.m_y-th/2);
     }
-    const auto a=angle(displayed_+(transmitting_?6:18));g.SetPen(wxPen(wxColour(246,51,64),FromDIP(2)));g.StrokeLine(cx,cy,cx+(r-FromDIP(3))*std::cos(a),cy+(r-FromDIP(3))*std::sin(a));
-    g.SetBrush(wxBrush(wxColour(139,30,39)));g.SetPen(*wxTRANSPARENT_PEN);g.DrawEllipse(cx-FromDIP(3),cy-FromDIP(3),FromDIP(6),FromDIP(6));
-    g.SetFont(wxFontInfo(8).Bold(),wxColour(224,230,240));g.DrawText("VU",cx-FromDIP(7),cy-FromDIP(21));
-    g.SetFont(wxFontInfo(7),wxColour(180,191,207));g.DrawText(wxString::Format("%.0f dBFS",target_),FromDIP(7),h-FromDIP(13));
+    g.SetFont(wxFontInfo(7).Bold(),wxColour(215,219,210));g.DrawText(transmitting_?"TX":"INPUT",11,8);
+    const bool clipped=std::chrono::steady_clock::now()<clipUntil_;
+    g.SetFont(wxFontInfo(6).Bold(),clipped?wxColour(255,126,111):wxColour(156,149,137));g.DrawText("CLIP",141,24);
+    if(clipped){g.SetPen(*wxTRANSPARENT_PEN);g.SetBrush(wxBrush(wxColour(234,49,31,65)));g.DrawEllipse(149,34,15,15);}
+    g.SetPen(wxPen(wxColour(8,10,10),1));g.SetBrush(wxBrush(wxColour(91,95,91)));g.DrawEllipse(151,36,11,11);
+    g.SetPen(wxPen(clipped?wxColour(255,162,131):wxColour(104,43,35),1));g.SetBrush(g.CreateRadialGradientBrush(154,39,156,41,4.5,clipped?wxColour(255,178,125):wxColour(104,43,35),clipped?wxColour(226,39,20):wxColour(48,20,18)));g.DrawEllipse(152,37,9,9);
+    g.SetFont(wxFontInfo(9).Bold(),wxColour(213,209,190));g.DrawText("VU",cx-8,62);
+    g.SetFont(wxFontInfo(6),wxColour(147,159,155));g.DrawText(transmitting_?"0 VU = −6 dBFS":"0 VU = −18 dBFS",10,78);
+    const auto tip=point(needle_,r-3);const auto a=angle(needle_);
+    g.SetPen(wxPen(wxColour(0,0,0,140),2));g.StrokeLine(cx+1.2,cy+1.2,tip.m_x+1.2,tip.m_y+1.2);
+    auto needle=g.CreatePath();needle.MoveToPoint(cx-1.6*std::sin(a),cy+1.6*std::cos(a));needle.AddLineToPoint(tip);needle.AddLineToPoint(cx+1.6*std::sin(a),cy-1.6*std::cos(a));needle.CloseSubpath();
+    g.SetPen(*wxTRANSPARENT_PEN);g.SetBrush(wxBrush(wxColour(245,57,40)));g.FillPath(needle);
+    g.SetPen(wxPen(wxColour(146,153,151),1));g.SetBrush(g.CreateRadialGradientBrush(cx-1,cy-2,cx,cy,5,wxColour(153,162,157),wxColour(31,37,37)));g.DrawEllipse(cx-4,cy-4,8,8);
+    g.SetPen(*wxTRANSPARENT_PEN);g.SetBrush(wxBrush(wxColour(225,237,223,10)));g.DrawRoundedRectangle(8,7,w-16,14,4);
+    g.SetFont(wxFontInfo(6),wxColour(167,178,175));const auto reading=target_<=-100?wxString("−∞ dBFS"):wxString::Format("%.0f dBFS",target_);double tw,th;g.GetTextExtent(reading,&tw,&th);g.DrawText(reading,w-11-tw,81);
 }
 }

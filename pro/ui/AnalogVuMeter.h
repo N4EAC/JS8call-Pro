@@ -14,7 +14,7 @@ private:
     void paint(wxPaintEvent&);
     wxTimer timer_{this};
     bool transmitting_=false;
-    float target_=-120, displayed_=-120;
+    float target_=-120,needle_=0,velocity_=0;
     std::chrono::steady_clock::time_point last_{};
     std::chrono::steady_clock::time_point clipUntil_{};
 };

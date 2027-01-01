@@ -86,7 +86,7 @@ void Waterfall::paint(wxPaintEvent&) {
             if (x) dc.DrawLine(previous,point); previous = point;
         }
     }
-    if(!history_.empty()&&history_.front().transmitted){dc.SetTextForeground(wxColour(255,115,118));dc.DrawText("TX AUDIO · LOCAL",left+FromDIP(5),top+FromDIP(2));dc.SetTextForeground(wxColour(177,185,194));}
+    if(!history_.empty()&&history_.front().transmitted){dc.SetTextForeground(wxColour(255,115,118));dc.DrawText("TX AUDIO",left+FromDIP(5),top+FromDIP(2));dc.SetTextForeground(wxColour(177,185,194));}
     const int step=endHz-startHz_<=500?100:500;
     for (int hz = (startHz_/step+1)*step; hz < endHz; hz += step) {
         const int x = xAt(hz);

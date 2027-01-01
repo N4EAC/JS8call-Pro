@@ -15,6 +15,7 @@ struct MessagingSettings {
     std::vector<std::string> groups,allow,block,heartbeatBlock;
 };
 bool validGroupAddress(const std::string&);
+std::string cqMessageTemplate(const std::string&);
 void setGroupSubscription(MessagingSettings&,const std::string&,bool enabled);
 std::vector<std::string> subscribedGroups(const MessagingSettings&);
 struct MessagingContext {
