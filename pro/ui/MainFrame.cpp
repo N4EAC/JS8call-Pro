@@ -1220,12 +1220,13 @@ void MainFrame::handleApiRequest(const ApiRequest& request) {
                 if(request.params.contains("DIAL"))dispatch({Operation::SetDial,number("DIAL")});
                 if(request.params.contains("OFFSET")){if(engine_.status().framesRemaining)throw std::runtime_error("Halt transmission before changing offset.");dispatch({Operation::SetOffset,number("OFFSET")});}
             } else if(request.type=="STATION.SET_GRID"||request.type=="STATION.SET_INFO"||request.type=="STATION.SET_STATUS") {
-                if(preferences_.dynamicInfo){auto settings=station_.state().settings;
-                if(request.type=="STATION.SET_GRID")settings.grid=request.value;
-                if(request.type=="STATION.SET_INFO")settings.info=request.value;
-                if(request.type=="STATION.SET_STATUS")settings.status=request.value;
-                const auto previous=station_.state().settings;const auto result=station_.configure(settings);if(!result.ok)throw std::runtime_error(result.message);
-                if(!persistentStation_)persistentStation_=previous;configureEngine();refreshState();}
+                auto updates=dynamicStation_;const auto value=wxString::FromUTF8(request.value).Strip(wxString::both).ToStdString(wxConvUTF8);
+                if(request.type=="STATION.SET_GRID")updates.grid=value;
+                if(request.type=="STATION.SET_INFO")updates.info=value;
+                if(request.type=="STATION.SET_STATUS")updates.status=value;
+                const auto baseline=persistentStation_.value_or(station_.state().settings);
+                const auto result=station_.configure(updates.effective(baseline,preferences_.dynamicInfo));if(!result.ok)throw std::runtime_error(result.message);
+                persistentStation_=baseline;dynamicStation_=std::move(updates);configureEngine();refreshState();
             } else if(request.type=="TX.SET_TEXT") {if(engine_.status().framesRemaining&&!engine_.status().messageEnded)throw std::runtime_error("Composer is locked during transmission.");draft(wxString::FromUTF8(request.value));}
             else if(request.type=="TX.SEND_MESSAGE"&&!request.value.empty()){const auto result=engine_.queueMessage(request.value);if(!result.ok)throw std::runtime_error(result.message);}
             else if(request.type=="WINDOW.RAISE"){if(IsIconized())Iconize(false);Show();Raise();}
@@ -1337,6 +1338,14 @@ void MainFrame::setActivityVisible(bool band,bool visible){
     else {if(visible&&!chatCalls_->IsSplit()){callsPane_->Show();chatCalls_->SplitVertically(chatPane_,callsPane_,chatCalls_->GetClientSize().x-callsWidth_-chatCalls_->GetSashSize());}else if(!visible&&chatCalls_->IsSplit()){chatCalls_->Unsplit(callsPane_);callsPane_->Hide();}}
     activitiesPane_->Show();chatPane_->Show();root_->Layout();fittingPanels_=wasFitting;fitPanelSizes();fitTable(bandTable_,5);fitTable(callTable_,0);
 }
+Result MainFrame::configureStationSettings(const StationSettings& settings,bool dynamic){
+    auto candidate=station_;auto result=candidate.configure(settings);if(!result.ok)return result;
+    const auto baseline=candidate.state().settings;auto updates=dynamicStation_;
+    updates.enabling(preferences_.dynamicInfo,dynamic);
+    result=candidate.configure(updates.effective(baseline,dynamic));if(!result.ok)return result;
+    result=station_.configure(candidate.state().settings);
+    if(result.ok){persistentStation_=baseline;dynamicStation_=std::move(updates);}return result;
+}
 void MainFrame::openSettings() {
     if (engine_.status().framesRemaining) { SetStatusText("Halt transmission before editing radio settings."); return; }
     apply({Operation::EnableTransmitter,0},false);
@@ -1344,7 +1353,7 @@ void MainFrame::openSettings() {
     std::vector<AudioDevice> devices;
     try { if (!smokeTest_) devices = engine_.devices(); }
     catch (const std::exception& e) { SetStatusText(wxString::FromUTF8(e.what())); }
-    SettingsDialog dialog(this, station_.state().settings,audio_,devices,preferences_,rig_,smokeTest_ ? nullptr : &engine_,engine_.messagingStatus().settings,apiSettings_,reportingSettings_);
+    SettingsDialog dialog(this, persistentStation_.value_or(station_.state().settings),audio_,devices,preferences_,rig_,smokeTest_ ? nullptr : &engine_,engine_.messagingStatus().settings,apiSettings_,reportingSettings_);
     while (dialog.ShowModal() == wxID_OK) {
         bool readable=true;for(auto theme:{UiTheme::Light,UiTheme::Dark}){auto sample=dialog.preferences();sample.theme=theme;for(unsigned kind=0;kind<4;++kind)if(contrast(highlightColor(sample,kind),palette(theme).field)<4.5||contrast(highlightColor(sample,kind),palette(theme).alternate)<4.5)readable=false;}if(!readable){wxMessageBox("Choose highlight colors with at least 4.5:1 contrast against their light/dark activity backgrounds.","Highlight contrast",wxOK|wxICON_WARNING,&dialog);continue;}
         try {frequencyPresets(dialog.preferences().frequencies);}catch(const std::exception& error){wxMessageBox(wxString::FromUTF8(error.what()),"Frequency list",wxOK|wxICON_WARNING,&dialog);continue;}
@@ -1355,9 +1364,8 @@ void MainFrame::openSettings() {
         if (dialog.audio().tciInput && dialog.rig().model != tciRigModel) { wxMessageBox("TCI RX audio requires the TCI rig selection.","Radio Settings",wxOK|wxICON_WARNING,&dialog); continue; }
         const auto validRig = validateRigConfiguration(dialog.rig());
         if (!validRig.ok) { wxMessageBox(wxString::FromUTF8(validRig.message),"Radio Settings",wxOK|wxICON_WARNING,&dialog); continue; }
-        const auto result = station_.configure(dialog.settings());
+        const auto result = configureStationSettings(dialog.settings(),dialog.preferences().dynamicInfo);
         if (result.ok) {
-            persistentStation_.reset();
             const bool restart = engine_.status().monitoring && !engine_.status().replay;
             const bool rigChanged = rig_ != dialog.rig();
             rig_ = dialog.rig(); audio_ = dialog.audio(); preferences_ = dialog.preferences();
@@ -1874,6 +1882,29 @@ bool MainFrame::smokeCheck() {
         if(decodedReceiveText_.find(later.text)!=std::string::npos)return fail(__LINE__);
         station_.configure(savedStation);station_.dispatch({Operation::SetOffset,savedOffset});
         transcript_=savedTranscript;importedTranscript_=savedImported;refreshState();
+    }
+    {
+        const auto savedStation=station_.state().settings;const auto savedPersistent=persistentStation_;const auto savedOverrides=dynamicStation_;const bool savedDynamic=preferences_.dynamicInfo;
+        const StationSettings baseline{"N0CALL","EM73AA","SAVED INFO","SAVED STATUS"};
+        station_.configure(baseline);persistentStation_.reset();dynamicStation_={};preferences_.dynamicInfo=false;
+        const auto api=[this](const char* type,const char* value){handleApiRequest({3101,0,type,value,{},{}});};
+        api("STATION.SET_INFO","  API INFO  ");api("STATION.SET_STATUS","  API STATUS  ");api("STATION.SET_GRID","FN31PR");
+        if(station_.state().settings!=baseline)return fail(__LINE__);
+        if(!configureStationSettings(baseline,true).ok)return fail(__LINE__);preferences_.dynamicInfo=true;
+        if(station_.state().settings.grid!="EM73AA"||station_.state().settings.info!="API INFO"||station_.state().settings.status!="API STATUS")return fail(__LINE__);
+        api("STATION.SET_GRID"," fn31pr ");if(station_.state().settings.grid!="FN31PR"||persistentStation_->grid!="EM73AA")return fail(__LINE__);
+        api("STATION.SET_GRID","FN");if(station_.state().settings.grid!="EM73AA"||station_.state().settings.info!="API INFO")return fail(__LINE__);
+        api("STATION.SET_GRID","ZZ99");if(station_.state().settings.grid!="EM73AA"||dynamicStation_.grid!="FN")return fail(__LINE__);
+        api("STATION.SET_GRID","");api("STATION.SET_INFO"," \t ");
+        if(station_.state().settings.info!="SAVED INFO"||station_.state().settings.status!="API STATUS"||*persistentStation_!=baseline)return fail(__LINE__);
+        SettingsDialog stationDialog(this,*persistentStation_,audio_,{},preferences_);
+        if(stationDialog.settings()!=baseline)return fail(__LINE__);
+        auto edited=baseline;edited.info="EDITED INFO";edited.status="EDITED STATUS";edited.grid="EM74";
+        if(!configureStationSettings(edited,true).ok||*persistentStation_!=edited||station_.state().settings.info!="EDITED INFO"||station_.state().settings.status!="API STATUS")return fail(__LINE__);
+        if(!configureStationSettings(edited,false).ok||station_.state().settings!=edited)return fail(__LINE__);preferences_.dynamicInfo=false;
+        if(!configureStationSettings(edited,true).ok||station_.state().settings.status!="API STATUS")return fail(__LINE__);preferences_.dynamicInfo=true;
+        api("STATION.SET_STATUS","");if(station_.state().settings!=edited)return fail(__LINE__);
+        station_.configure(savedStation);persistentStation_=savedPersistent;dynamicStation_=savedOverrides;preferences_.dynamicInfo=savedDynamic;configureEngine();refreshState();
     }
     return activities_->IsSplit()&&chatCalls_->IsSplit()&&chatText_->IsSplit() && !engine_.status().monitoring && !engine_.status().armed && !station_.dispatch({Operation::Send}).ok;
 }

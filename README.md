@@ -4,13 +4,13 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.4)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.5)
 
 ## Current update
 
-The analog VU meter, RX/TX gain knobs and their panels now follow the selected LIGHT or DARK theme. LIGHT uses an ivory meter face and silver knobs; DARK keeps the graphite face and dark metallic knobs. Labels, tick marks and pointers retain clear contrast. Theme switching preserves gain values, meter calibration, control dimensions and saved panel widths. [Theme details](docs/js8call-pro/THEME-AUDIO-CONTROLS.md).
+Dynamic API station values now remain separate from saved settings, with upstream fallback/enable behavior and safe settings editing. Original-settings import retains simultaneous decoding and correctly parses on-disk true/false flags while preserving legacy numeric flags. CQ macro normalization is consistent with CQ actions, and interrupted TX logs contain only text actually sent. [Parity review](docs/js8call-pro/BETA-1-PARITY-REVIEW-2.md).
 
-The previous receive-routing, progressive text and CQ corrections remain included. Four JS8 speeds are provided; CW identification remains inactive.
+The LIGHT/DARK VU and knob themes, receive routing, progressive chat and previous messaging fixes remain included. Four JS8 speeds are provided; CW identification remains inactive. Panel widths are preserved.
 
 ## Included
 

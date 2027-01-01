@@ -1,552 +1,75 @@
-Start testing: Dec 31 20:58 EST
-----------------------------------------------------------
-25/32 Testing: realtime-recorded-audio
-25/32 Test: realtime-recorded-audio
-Command: "<workspace>/pro/build/js8pro-engine-tests" "<workspace>/pro/../media/tests/A_2_5.wav" "--realtime"
-Directory: <workspace>/pro/build
-"realtime-recorded-audio" start time: Dec 31 20:58 EST
-Output:
-----------------------------------------------------------
-Replay decode at 14.4501 s: 5
-Real-time replay elapsed=15.0102 input-finished=15.0101 spectra=150 decoded=5
-<end of output>
-Test time =  15.93 sec
-----------------------------------------------------------
-Test Passed.
-"realtime-recorded-audio" end time: Dec 31 20:58 EST
-"realtime-recorded-audio" time elapsed: 00:00:15
-----------------------------------------------------------
+Test project <workspace>/pro/build
+      Start 24: tci-network-audio-contract
+      Start 31: enhanced-decoder-contract
+      Start 25: audio-ptt-sequencing
+      Start 28: realtime-recorded-audio
+ 1/35 Test #28: realtime-recorded-audio .........................   Passed   15.92 sec
+      Start 35: recorded-modem-parity
+ 2/35 Test #35: recorded-modem-parity ...........................   Passed   17.53 sec
+      Start  2: aether-compatible-playback-emulator
+ 3/35 Test #31: enhanced-decoder-contract .......................   Passed   45.07 sec
+      Start  1: live-tx-tune-gain
+ 4/35 Test  #2: aether-compatible-playback-emulator .............   Passed   13.70 sec
+      Start 11: upstream-reporting-contract
+ 5/35 Test  #1: live-tx-tune-gain ...............................   Passed    4.48 sec
+      Start 26: rig-cat-ptt-contract
+ 6/35 Test #11: upstream-reporting-contract .....................   Passed    5.45 sec
+      Start 23: upstream-commander-contract
+ 7/35 Test #26: rig-cat-ptt-contract ............................   Passed    4.57 sec
+      Start  6: repeated-fault-and-connection-recovery
+ 8/35 Test #23: upstream-commander-contract .....................   Passed    4.08 sec
+      Start 34: upstream-encoder-parity
+ 9/35 Test  #6: repeated-fault-and-connection-recovery ..........   Passed    2.62 sec
+      Start  5: messaging-soak-contract
+10/35 Test  #5: messaging-soak-contract .........................   Passed    2.17 sec
+      Start 32: improved-dictionary-length-contract
+11/35 Test #34: upstream-encoder-parity .........................   Passed    2.79 sec
+      Start 29: audio-message-theme-contract
+12/35 Test #32: improved-dictionary-length-contract .............   Passed    1.81 sec
+      Start 12: messaging-workflows
+13/35 Test #12: messaging-workflows .............................   Passed    0.39 sec
+      Start  8: controls-settings-shortcuts-audio-permissions
+14/35 Test  #8: controls-settings-shortcuts-audio-permissions ...   Passed    0.27 sec
+      Start  9: upstream-import-and-band-hopping
+15/35 Test  #9: upstream-import-and-band-hopping ................   Passed    0.31 sec
+      Start 33: improved-dictionary-wire-contract
+16/35 Test #33: improved-dictionary-wire-contract ...............   Passed    0.12 sec
+      Start 10: upstream-api-contract
+17/35 Test #10: upstream-api-contract ...........................   Passed    0.99 sec
+      Start 16: upstream-relay-stored-query
+18/35 Test #16: upstream-relay-stored-query .....................   Passed    0.20 sec
+      Start  7: receive-channel-address-live-text
+19/35 Test  #7: receive-channel-address-live-text ...............   Passed    0.15 sec
+      Start 27: station-contract
+20/35 Test #27: station-contract ................................   Passed    0.01 sec
+      Start  4: tci-tx-burst-pcm-continuity
+21/35 Test  #4: tci-tx-burst-pcm-continuity .....................   Passed    0.01 sec
+      Start 20: upstream-heartbeat-open-buffer
+22/35 Test #20: upstream-heartbeat-open-buffer ..................   Passed    0.04 sec
+      Start 21: upstream-tx-queue-order
+23/35 Test #21: upstream-tx-queue-order .........................   Passed    0.04 sec
+      Start 17: upstream-relay-command-aliases
+24/35 Test #17: upstream-relay-command-aliases ..................   Passed    0.04 sec
+      Start 19: upstream-inbox-selection
+25/35 Test #19: upstream-inbox-selection ........................   Passed    0.04 sec
+      Start 18: upstream-query-callsign-identity
+26/35 Test #18: upstream-query-callsign-identity ................   Passed    0.04 sec
+      Start 22: upstream-inbox-parity
+27/35 Test #22: upstream-inbox-parity ...........................   Passed    0.18 sec
+      Start 30: decoder-finite-confidence-contract
+28/35 Test #30: decoder-finite-confidence-contract ..............   Passed    0.00 sec
+      Start  3: tci-write-priority-cancellation
+29/35 Test  #3: tci-write-priority-cancellation .................   Passed    0.00 sec
+      Start 13: upstream-dynamic-settings
+30/35 Test #13: upstream-dynamic-settings .......................   Passed    0.16 sec
+      Start 14: upstream-cq-macros
+31/35 Test #14: upstream-cq-macros ..............................   Passed    0.03 sec
+      Start 15: upstream-transmitted-log
+32/35 Test #15: upstream-transmitted-log ........................   Passed    0.04 sec
+33/35 Test #29: audio-message-theme-contract ....................   Passed    4.35 sec
+34/35 Test #24: tci-network-audio-contract ......................   Passed   65.21 sec
+35/35 Test #25: audio-ptt-sequencing ............................   Passed   79.67 sec
 
-32/32 Testing: recorded-modem-parity
-32/32 Test: recorded-modem-parity
-Command: "/opt/homebrew/Frameworks/Python.framework/Versions/3.15/bin/python3.15" "<workspace>/pro/tests/compare_decoders.py" "<workspace>/pro/build/js8pro-decode" "<workspace>/pro/build/js8pro-reference-decode" "<workspace>/pro/../media/tests"
-Directory: <workspace>/pro/build
-"recorded-modem-parity" start time: Dec 31 20:58 EST
-Output:
-----------------------------------------------------------
-A_1_4.wav: 5 decode events match upstream
-A_2_1.wav: 0 decode events match upstream
-A_2_3.wav: 2 decode events match upstream
-A_2_5.wav: 5 decode events match upstream
-A_2_6.wav: 4 decode events match upstream
-A_2_9.wav: 8 decode events match upstream
-A_3_3.wav: 2 decode events match upstream
-E_1_1.wav: 1 decode events match upstream
-E_2_1.wav: 1 decode events match upstream
-28 decode events verified against upstream
-<end of output>
-Test time =  16.91 sec
-----------------------------------------------------------
-Test Passed.
-"recorded-modem-parity" end time: Dec 31 20:59 EST
-"recorded-modem-parity" time elapsed: 00:00:16
-----------------------------------------------------------
+100% tests passed out of 35
 
-28/32 Testing: enhanced-decoder-contract
-28/32 Test: enhanced-decoder-contract
-Command: "/opt/homebrew/Frameworks/Python.framework/Versions/3.15/bin/python3.15" "<workspace>/pro/tests/decoder_eval/Contract.py" "<workspace>/pro/build/js8pro-decode" "<workspace>/pro/build/js8pro-decoder-corpus" "<workspace>/pro/../media/tests" "<workspace>/pro/tests/decoder_eval" "<workspace>/pro/build/js8pro-decoder-sequence"
-Directory: <workspace>/pro/build
-"enhanced-decoder-contract" start time: Dec 31 20:58 EST
-Output:
-----------------------------------------------------------
-24 reused-decoder windows: sync display, filter, profile toggle, no stale noise frames and one lifecycle: PASS
-26 windows: baseline retained, three known weak/overlap recoveries, 16 negative windows clear; pinned sources verified: PASS
-<end of output>
-Test time =  42.99 sec
-----------------------------------------------------------
-Test Passed.
-"enhanced-decoder-contract" end time: Dec 31 20:59 EST
-"enhanced-decoder-contract" time elapsed: 00:00:42
-----------------------------------------------------------
-
-2/32 Testing: aether-compatible-playback-emulator
-2/32 Test: aether-compatible-playback-emulator
-Command: "<workspace>/pro/build/js8pro-aether-emulator-tests"
-Directory: <workspace>/pro/build
-"aether-compatible-playback-emulator" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Model controls: reference SNR=89.9455 dB, reordered SNR=7.69985 dB; float-mono silence 1024->512 frames, reference silence=1024
-Pro silence: 49 replies, 50176 source frames, full clock duration preserved
-Real RadioEngine TUNE -> emulator playback: 101888 native frames; SNR=90.4035 dB; clips=0; mock PTT OFF
-JS8 -> emulator: 2 wire frames, 379200 exact source samples after channel interpretation, no clipping
-<end of output>
-Test time =  13.68 sec
-----------------------------------------------------------
-Test Passed.
-"aether-compatible-playback-emulator" end time: Dec 31 20:59 EST
-"aether-compatible-playback-emulator" time elapsed: 00:00:13
-----------------------------------------------------------
-
-1/32 Testing: live-tx-tune-gain
-1/32 Test: live-tx-tune-gain
-Command: "<workspace>/pro/build/js8pro-output-gain-tests"
-Directory: <workspace>/pro/build
-"live-tx-tune-gain" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-TUNE live gain: peak 0.251189 -> 0.0630957; mock PTT OFF
-JS8 live gain: peak 0.251189 -> 0.0630957; mock PTT OFF
-<end of output>
-Test time =   5.15 sec
-----------------------------------------------------------
-Test Passed.
-"live-tx-tune-gain" end time: Dec 31 20:59 EST
-"live-tx-tune-gain" time elapsed: 00:00:05
-----------------------------------------------------------
-
-11/32 Testing: upstream-reporting-contract
-11/32 Test: upstream-reporting-contract
-Command: "<workspace>/pro/build/js8pro-reporting-tests"
-Directory: <workspace>/pro/build
-"upstream-reporting-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Upstream PSK/JS8 spot wire formats, replay/blacklist suppression, N1MM/N3FJP and geodesic telemetry: PASS
-<end of output>
-Test time =   5.44 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-reporting-contract" end time: Dec 31 20:59 EST
-"upstream-reporting-contract" time elapsed: 00:00:05
-----------------------------------------------------------
-
-23/32 Testing: rig-cat-ptt-contract
-23/32 Test: rig-cat-ptt-contract
-Command: "<workspace>/pro/build/js8pro-rig-tests"
-Directory: <workspace>/pro/build
-"rig-cat-ptt-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-CAT readback, split, PTT cancellation/failure/watchdog and Hamlib driver: PASS
-<end of output>
-Test time =   4.57 sec
-----------------------------------------------------------
-Test Passed.
-"rig-cat-ptt-contract" end time: Dec 31 20:59 EST
-"rig-cat-ptt-contract" time elapsed: 00:00:04
-----------------------------------------------------------
-
-6/32 Testing: repeated-fault-and-connection-recovery
-6/32 Test: repeated-fault-and-connection-recovery
-Command: "<workspace>/pro/build/js8pro-recovery-tests"
-Directory: <workspace>/pro/build
-"repeated-fault-and-connection-recovery" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-20 CAT fault/reconnect and API partial-client/rebind recovery cycles: PASS
-<end of output>
-Test time =   2.69 sec
-----------------------------------------------------------
-Test Passed.
-"repeated-fault-and-connection-recovery" end time: Dec 31 20:59 EST
-"repeated-fault-and-connection-recovery" time elapsed: 00:00:02
-----------------------------------------------------------
-
-20/32 Testing: upstream-commander-contract
-20/32 Test: upstream-commander-contract
-Command: "<workspace>/pro/build/js8pro-legacy-rig-tests"
-Directory: <workspace>/pro/build
-"upstream-commander-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Original JS8Call Commander protocol, frequency and PTT: PASS
-<end of output>
-Test time =   4.10 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-commander-contract" end time: Dec 31 20:59 EST
-"upstream-commander-contract" time elapsed: 00:00:04
-----------------------------------------------------------
-
-31/32 Testing: upstream-encoder-parity
-31/32 Test: upstream-encoder-parity
-Command: "/opt/homebrew/Frameworks/Python.framework/Versions/3.15/bin/python3.15" "<workspace>/pro/tests/compare_encoders.py" "<workspace>/pro/build/js8pro-encode" "<workspace>/pro/build/js8pro-reference-encode"
-Directory: <workspace>/pro/build
-"upstream-encoder-parity" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-2916 upstream/Pro encoder cases: packed frames, first/last/data flags, formatter text and all 79 tones match
-<end of output>
-Test time =   2.63 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-encoder-parity" end time: Dec 31 20:59 EST
-"upstream-encoder-parity" time elapsed: 00:00:02
-----------------------------------------------------------
-
-5/32 Testing: messaging-soak-contract
-5/32 Test: messaging-soak-contract
-Command: "<workspace>/pro/build/js8pro-messaging-soak"
-Directory: <workspace>/pro/build
-"messaging-soak-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-SOAK PASS: messaging cycles=82 persisted messages=2
-<end of output>
-Test time =   2.18 sec
-----------------------------------------------------------
-Test Passed.
-"messaging-soak-contract" end time: Dec 31 20:59 EST
-"messaging-soak-contract" time elapsed: 00:00:02
-----------------------------------------------------------
-
-29/32 Testing: improved-dictionary-length-contract
-29/32 Test: improved-dictionary-length-contract
-Command: "<workspace>/pro/build/js8pro-dictionary-tests"
-Directory: <workspace>/pro/build
-"improved-dictionary-length-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-262144 dictionary entries and shortened-word round trips: PASS
-<end of output>
-Test time =   1.77 sec
-----------------------------------------------------------
-Test Passed.
-"improved-dictionary-length-contract" end time: Dec 31 20:59 EST
-"improved-dictionary-length-contract" time elapsed: 00:00:01
-----------------------------------------------------------
-
-8/32 Testing: controls-settings-shortcuts-audio-permissions
-8/32 Test: controls-settings-shortcuts-audio-permissions
-Command: "<workspace>/pro/build/js8pro-controls-tests" "<workspace>/pro/../mainwindow.ui"
-Directory: <workspace>/pro/build
-"controls-settings-shortcuts-audio-permissions" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-All original Designer shortcuts + context keys, permission gates, colors, regions, session persistence, suggestions, CAT calibration and PTT command arguments: PASS
-<end of output>
-Test time =   0.29 sec
-----------------------------------------------------------
-Test Passed.
-"controls-settings-shortcuts-audio-permissions" end time: Dec 31 20:59 EST
-"controls-settings-shortcuts-audio-permissions" time elapsed: 00:00:00
-----------------------------------------------------------
-
-12/32 Testing: messaging-workflows
-12/32 Test: messaging-workflows
-Command: "<workspace>/pro/build/js8pro-messaging-tests"
-Directory: <workspace>/pro/build
-"messaging-workflows" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Inbox persistence, AUTO/HB/ACK, relay, store-forward, approval, guards and logging: PASS
-<end of output>
-Test time =   0.38 sec
-----------------------------------------------------------
-Test Passed.
-"messaging-workflows" end time: Dec 31 20:59 EST
-"messaging-workflows" time elapsed: 00:00:00
-----------------------------------------------------------
-
-9/32 Testing: upstream-import-and-band-hopping
-9/32 Test: upstream-import-and-band-hopping
-Command: "<workspace>/pro/build/js8pro-import-hopping-tests" "<workspace>/pro/build/js8pro-legacy-settings-reference"
-Directory: <workspace>/pro/build
-"upstream-import-and-band-hopping" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-UTC hopping, manual overrides, legacy Qt settings, read-only v1/v2 inbox snapshots/receipts, ADIF, macros, cached activity and atomic import: PASS
-<end of output>
-Test time =   0.29 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-import-and-band-hopping" end time: Dec 31 20:59 EST
-"upstream-import-and-band-hopping" time elapsed: 00:00:00
-----------------------------------------------------------
-
-21/32 Testing: tci-network-audio-contract
-21/32 Test: tci-network-audio-contract
-Command: "<workspace>/pro/build/js8pro-tci-tests"
-Directory: <workspace>/pro/build
-"tci-network-audio-contract" start time: Dec 31 20:58 EST
-Output:
-----------------------------------------------------------
-TCI TX queued=144000 sent=144000 requested=144384 silence=384 packetized=144000 pendingDataWrites=0 packetsWritten=141 underruns=0 channels=2 blockFrames=1024 maxChronoGapMs=22.149 peakDbFS=-2.000 rmsDbFS=-5.010 tcpNoDelay=1 maxWriteGapMs=22.159 maxResponseMs=0.149 maxQueue=1 clockElapsedMs=2986.591 clockRateHz=48001.222 writeElapsedMs=2986.572 writeRateHz=48001.521 txChannels=1 clockDriven=1 delivery=local-websocket
-TCI 1500 Hz / -2 dB, identity=generic clockChannels=2 mode=USB burst=1: 144000 exact mono samples; request-to-reply ms p50=0.248709 p95=0.2855 max=0.304541
-TCI TX queued=144000 sent=144000 requested=144384 silence=384 packetized=144000 pendingDataWrites=0 packetsWritten=141 underruns=0 channels=2 blockFrames=1024 maxChronoGapMs=22.082 peakDbFS=-2.000 rmsDbFS=-5.010 tcpNoDelay=1 maxWriteGapMs=22.087 maxResponseMs=0.254 maxQueue=1 clockElapsedMs=2986.716 clockRateHz=47999.208 writeElapsedMs=2986.705 writeRateHz=47999.381 txChannels=2 clockDriven=1 delivery=local-websocket
-TCI 1500 Hz / -2 dB, identity=AetherSDR clockChannels=2 mode=USB burst=1: 144000 exact mono samples; request-to-reply ms p50=0.319042 p95=0.366334 max=0.493291
-TCI TX queued=144000 sent=144000 requested=144384 silence=384 packetized=144000 pendingDataWrites=0 packetsWritten=282 underruns=0 channels=1 blockFrames=512 maxChronoGapMs=11.616 peakDbFS=-2.000 rmsDbFS=-5.010 tcpNoDelay=1 maxWriteGapMs=11.608 maxResponseMs=0.097 maxQueue=1 clockElapsedMs=2997.328 clockRateHz=48000.088 writeElapsedMs=2997.306 writeRateHz=48000.444 txChannels=1 clockDriven=1 delivery=local-websocket
-TCI 1500 Hz / -2 dB, identity=generic clockChannels=1 mode=DIGU burst=1: 144000 exact mono samples; request-to-reply ms p50=0.193083 p95=0.224209 max=0.283417
-TCI TX queued=144000 sent=144000 requested=146432 silence=2432 packetized=144000 pendingDataWrites=0 packetsWritten=143 underruns=0 channels=2 blockFrames=1024 maxChronoGapMs=85.543 peakDbFS=-2.000 rmsDbFS=-5.010 tcpNoDelay=1 maxWriteGapMs=85.621 maxResponseMs=0.512 maxQueue=3 clockElapsedMs=2986.581 clockRateHz=48687.115 writeElapsedMs=2986.463 writeRateHz=48689.041 txChannels=2 clockDriven=1 delivery=local-websocket
-TCI 1500 Hz / -2 dB, identity=AetherSDR clockChannels=2 mode=DIGU burst=4: 144000 exact mono samples; request-to-reply ms p50=0.782791 p95=1.11579 max=1.17463
-AUTO complete decode after 10655 ms from first slot
-Full live TCI/modem/AUTO/PTT/audio path: PASS
-Live rolling synchronization / decoder telemetry (+2 s clock error): PASS
-TCI WebSocket CAT/PTT, mono RX / stereo TX PCM, TX_CHRONO and native RX DSP: PASS
-<end of output>
-Test time =  60.78 sec
-----------------------------------------------------------
-Test Passed.
-"tci-network-audio-contract" end time: Dec 31 20:59 EST
-"tci-network-audio-contract" time elapsed: 00:01:00
-----------------------------------------------------------
-
-30/32 Testing: improved-dictionary-wire-contract
-30/32 Test: improved-dictionary-wire-contract
-Command: "/opt/homebrew/Frameworks/Python.framework/Versions/3.15/bin/python3.15" "<workspace>/pro/tests/compare_dictionary_wire.py" "<workspace>/pro/build/js8pro-encode" "<workspace>/pro/build/js8pro-reference-encode"
-Directory: <workspace>/pro/build
-"improved-dictionary-wire-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-32 dictionary wire cases match upstream bits/tones; 22 legacy display defects corrected
-<end of output>
-Test time =   0.11 sec
-----------------------------------------------------------
-Test Passed.
-"improved-dictionary-wire-contract" end time: Dec 31 20:59 EST
-"improved-dictionary-wire-contract" time elapsed: 00:00:00
-----------------------------------------------------------
-
-13/32 Testing: upstream-relay-stored-query
-13/32 Test: upstream-relay-stored-query
-Command: "<workspace>/pro/build/js8pro-upstream-parity-tests" "relay-stored-query"
-Directory: <workspace>/pro/build
-"upstream-relay-stored-query" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-relay-stored-query: PASS
-<end of output>
-Test time =   0.17 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-relay-stored-query" end time: Dec 31 20:59 EST
-"upstream-relay-stored-query" time elapsed: 00:00:00
-----------------------------------------------------------
-
-24/32 Testing: station-contract
-24/32 Test: station-contract
-Command: "<workspace>/pro/build/js8pro-core-tests"
-Directory: <workspace>/pro/build
-"station-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Station command contracts: PASS
-<end of output>
-Test time =   0.01 sec
-----------------------------------------------------------
-Test Passed.
-"station-contract" end time: Dec 31 20:59 EST
-"station-contract" time elapsed: 00:00:00
-----------------------------------------------------------
-
-4/32 Testing: tci-tx-burst-pcm-continuity
-4/32 Test: tci-tx-burst-pcm-continuity
-Command: "<workspace>/pro/build/js8pro-tx-buffer-tests"
-Directory: <workspace>/pro/build
-"tci-tx-burst-pcm-continuity" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-TX reserve: exact PCM through burst requests, real zeros, tail, underrun and reset passed
-<end of output>
-Test time =   0.02 sec
-----------------------------------------------------------
-Test Passed.
-"tci-tx-burst-pcm-continuity" end time: Dec 31 20:59 EST
-"tci-tx-burst-pcm-continuity" time elapsed: 00:00:00
-----------------------------------------------------------
-
-17/32 Testing: upstream-heartbeat-open-buffer
-17/32 Test: upstream-heartbeat-open-buffer
-Command: "<workspace>/pro/build/js8pro-upstream-parity-tests" "heartbeat-open-buffer"
-Directory: <workspace>/pro/build
-"upstream-heartbeat-open-buffer" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-heartbeat-open-buffer: PASS
-<end of output>
-Test time =   0.04 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-heartbeat-open-buffer" end time: Dec 31 20:59 EST
-"upstream-heartbeat-open-buffer" time elapsed: 00:00:00
-----------------------------------------------------------
-
-18/32 Testing: upstream-tx-queue-order
-18/32 Test: upstream-tx-queue-order
-Command: "<workspace>/pro/build/js8pro-upstream-parity-tests" "tx-queue-order"
-Directory: <workspace>/pro/build
-"upstream-tx-queue-order" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-tx-queue-order: PASS
-<end of output>
-Test time =   0.04 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-tx-queue-order" end time: Dec 31 20:59 EST
-"upstream-tx-queue-order" time elapsed: 00:00:00
-----------------------------------------------------------
-
-14/32 Testing: upstream-relay-command-aliases
-14/32 Test: upstream-relay-command-aliases
-Command: "<workspace>/pro/build/js8pro-upstream-parity-tests" "relay-command-aliases"
-Directory: <workspace>/pro/build
-"upstream-relay-command-aliases" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-relay-command-aliases: PASS
-<end of output>
-Test time =   0.04 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-relay-command-aliases" end time: Dec 31 20:59 EST
-"upstream-relay-command-aliases" time elapsed: 00:00:00
-----------------------------------------------------------
-
-16/32 Testing: upstream-inbox-selection
-16/32 Test: upstream-inbox-selection
-Command: "<workspace>/pro/build/js8pro-upstream-parity-tests" "inbox-selection"
-Directory: <workspace>/pro/build
-"upstream-inbox-selection" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-inbox-selection: PASS
-<end of output>
-Test time =   0.03 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-inbox-selection" end time: Dec 31 20:59 EST
-"upstream-inbox-selection" time elapsed: 00:00:00
-----------------------------------------------------------
-
-15/32 Testing: upstream-query-callsign-identity
-15/32 Test: upstream-query-callsign-identity
-Command: "<workspace>/pro/build/js8pro-upstream-parity-tests" "query-callsign-identity"
-Directory: <workspace>/pro/build
-"upstream-query-callsign-identity" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-query-callsign-identity: PASS
-<end of output>
-Test time =   0.03 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-query-callsign-identity" end time: Dec 31 20:59 EST
-"upstream-query-callsign-identity" time elapsed: 00:00:00
-----------------------------------------------------------
-
-27/32 Testing: decoder-finite-confidence-contract
-27/32 Test: decoder-finite-confidence-contract
-Command: "<workspace>/pro/build/js8pro-bp-math-tests"
-Directory: <workspace>/pro/build
-"decoder-finite-confidence-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Radio LDPC saturation, finite channel/check messages and ordinary-evidence preservation: PASS
-<end of output>
-Test time =   0.01 sec
-----------------------------------------------------------
-Test Passed.
-"decoder-finite-confidence-contract" end time: Dec 31 20:59 EST
-"decoder-finite-confidence-contract" time elapsed: 00:00:00
-----------------------------------------------------------
-
-19/32 Testing: upstream-inbox-parity
-19/32 Test: upstream-inbox-parity
-Command: "<workspace>/pro/build/js8pro-inbox-reference-tests"
-Directory: <workspace>/pro/build
-"upstream-inbox-parity" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Original JS8Call Inbox read/write interoperability: PASS
-<end of output>
-Test time =   0.17 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-inbox-parity" end time: Dec 31 20:59 EST
-"upstream-inbox-parity" time elapsed: 00:00:00
-----------------------------------------------------------
-
-3/32 Testing: tci-write-priority-cancellation
-3/32 Test: tci-write-priority-cancellation
-Command: "<workspace>/pro/build/js8pro-tci-write-queue-tests"
-Directory: <workspace>/pro/build
-"tci-write-priority-cancellation" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-TCI queue: stable in-flight buffer, one writer, control priority/reserve, epoch cancellation and bounded backlog: PASS
-<end of output>
-Test time =   0.00 sec
-----------------------------------------------------------
-Test Passed.
-"tci-write-priority-cancellation" end time: Dec 31 20:59 EST
-"tci-write-priority-cancellation" time elapsed: 00:00:00
-----------------------------------------------------------
-
-7/32 Testing: receive-channel-address-live-text
-7/32 Test: receive-channel-address-live-text
-Command: "<workspace>/pro/build/js8pro-receive-view-tests"
-Directory: <workspace>/pro/build
-"receive-channel-address-live-text" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Receive channel/address filtering and ordered 180 ms Unicode reveal: PASS
-<end of output>
-Test time =   0.03 sec
-----------------------------------------------------------
-Test Passed.
-"receive-channel-address-live-text" end time: Dec 31 20:59 EST
-"receive-channel-address-live-text" time elapsed: 00:00:00
-----------------------------------------------------------
-
-10/32 Testing: upstream-api-contract
-10/32 Test: upstream-api-contract
-Command: "<workspace>/pro/build/js8pro-api-tests"
-Directory: <workspace>/pro/build
-"upstream-api-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-JS8Call TCP/UDP framing, request correlation, telemetry, inbox and request gates: PASS
-<end of output>
-Test time =   1.00 sec
-----------------------------------------------------------
-Test Passed.
-"upstream-api-contract" end time: Dec 31 20:59 EST
-"upstream-api-contract" time elapsed: 00:00:01
-----------------------------------------------------------
-
-26/32 Testing: audio-message-theme-contract
-26/32 Test: audio-message-theme-contract
-Command: "<workspace>/pro/build/js8pro-engine-tests" "<workspace>/pro/../media/tests/A_2_5.wav"
-Directory: <workspace>/pro/build
-"audio-message-theme-contract" start time: Dec 31 20:59 EST
-Output:
-----------------------------------------------------------
-Drift Normal: from=K1ABC complete=1 sequence=1 text=K1ABC: FORECAST FOR HOLLY SPRINGS 26-12-31 HPA HUMIDITY: 75 PERCENT HAVING A TCI TX AUDIO PROBLEM
-Drift Fast: from=K1ABC complete=1 sequence=1 text=K1ABC: FORECAST FOR HOLLY SPRINGS 26-12-31 HPA HUMIDITY: 75 PERCENT HAVING A TCI TX AUDIO PROBLEM
-Drift Turbo: from=K1ABC complete=1 sequence=1 text=K1ABC: FORECAST FOR HOLLY SPRINGS 26-12-31 HPA HUMIDITY: 75 PERCENT HAVING A TCI TX AUDIO PROBLEM
-Drift Slow: from=K1ABC complete=1 sequence=1 text=K1ABC: FORECAST FOR HOLLY SPRINGS 26-12-31 HPA HUMIDITY: 75 PERCENT HAVING A TCI TX AUDIO PROBLEM
-Normal: PCM/codec/modem round trip passed
-Fast: PCM/codec/modem round trip passed
-Turbo: PCM/codec/modem round trip passed
-Slow: PCM/codec/modem round trip passed
-CQ transcript assembly: N4EAC: @ALLCALL CQ   FM18FW (2 frames, one message)
-Assembled: K1ABC: N0CALL MSG HELLO FROM PRO from=K1ABC to=N0CALL valid=1
-Assembled: K1ABC/P: N0CALL MSG HELLO FROM PRO from=K1ABC/P to=N0CALL valid=1
-Real-audio event pipeline and theme contrast: PASS
-<end of output>
-Test time =   4.24 sec
-----------------------------------------------------------
-Test Passed.
-"audio-message-theme-contract" end time: Dec 31 20:59 EST
-"audio-message-theme-contract" time elapsed: 00:00:04
-----------------------------------------------------------
-
-22/32 Testing: audio-ptt-sequencing
-22/32 Test: audio-ptt-sequencing
-Command: "<workspace>/pro/build/js8pro-transmit-tests"
-Directory: <workspace>/pro/build
-"audio-ptt-sequencing" start time: Dec 31 20:58 EST
-Output:
-----------------------------------------------------------
-Audio/PTT ordering, key failure, audio failure and Halt: PASS
-<end of output>
-Test time =  78.29 sec
-----------------------------------------------------------
-Test Passed.
-"audio-ptt-sequencing" end time: Dec 31 20:59 EST
-"audio-ptt-sequencing" time elapsed: 00:01:18
-----------------------------------------------------------
-
-End testing: Dec 31 20:59 EST
+Total Test time (real) =  79.68 sec

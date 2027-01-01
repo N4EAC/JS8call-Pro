@@ -1,0 +1,278 @@
+--- a/pro/CMakeLists.txt
++++ b/pro/CMakeLists.txt
+@@ -189,6 +189,11 @@
+   target_link_libraries(js8pro-messaging-tests PRIVATE js8pro_messaging)
+   add_test(NAME messaging-workflows COMMAND js8pro-messaging-tests)
+   add_executable(js8pro-upstream-parity-tests tests/UpstreamParityTests.cpp)
++  add_executable(js8pro-station-parity-tests tests/StationParityTests.cpp)
++  target_link_libraries(js8pro-station-parity-tests PRIVATE js8pro_messaging Qt6::Core)
++  foreach(station_parity dynamic-settings cq-macros transmitted-log)
++    add_test(NAME upstream-${station_parity} COMMAND js8pro-station-parity-tests ${station_parity})
++  endforeach()
+   target_link_libraries(js8pro-upstream-parity-tests PRIVATE js8pro_engine)
+   foreach(parity relay-stored-query relay-command-aliases query-callsign-identity inbox-selection heartbeat-open-buffer tx-queue-order)
+     add_test(NAME upstream-${parity} COMMAND js8pro-upstream-parity-tests ${parity})
+--- a/pro/core/DynamicStation.h
++++ b/pro/core/DynamicStation.h
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#pragma once
++#include "core/Station.h"
++namespace js8pro {
++// Runtime API values never replace the configured profile. Callers trim API
++// strings and validate the effective settings before committing an update.
++struct DynamicStation {
++    std::string grid,info,status;
++    StationSettings effective(StationSettings configured,bool enabled) const {
++        if(enabled){
++            if(grid.size()>=4)configured.grid=grid;
++            if(!info.empty())configured.info=info;
++            if(!status.empty())configured.status=status;
++        }
++        return configured;
++    }
++    void enabling(bool wasEnabled,bool enabled){if(enabled&&!wasEnabled)grid.clear();}
++};
++}
+--- a/pro/ui/MainFrame.h
++++ b/pro/ui/MainFrame.h
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ #pragma once
+ #include "core/Station.h"
++#include "core/DynamicStation.h"
+ #include "core/Appearance.h"
+ #include "core/TextReveal.h"
+ #include "engine/RadioEngine.h"
+@@ -55,6 +56,7 @@
+     void refreshState();
+     void tick();
+     void openSettings();
++    Result configureStationSettings(const StationSettings&,bool dynamic);
+     void loadSettings();
+     void saveSettings();
+     void draft(const wxString& text);
+@@ -138,6 +140,7 @@
+     std::map<std::string,Contact> contacts_;
+     std::map<std::string,QsoEntry> worked_;
+     std::optional<StationSettings> persistentStation_;
++    DynamicStation dynamicStation_;
+     Station station_{engine_};
+     AudioConfiguration audio_;
+     std::optional<std::pair<std::int64_t,int>> pendingRetune_;
+--- a/pro/ui/MainFrame.cpp
++++ b/pro/ui/MainFrame.cpp
+@@ -1220,12 +1220,13 @@
+                 if(request.params.contains("DIAL"))dispatch({Operation::SetDial,number("DIAL")});
+                 if(request.params.contains("OFFSET")){if(engine_.status().framesRemaining)throw std::runtime_error("Halt transmission before changing offset.");dispatch({Operation::SetOffset,number("OFFSET")});}
+             } else if(request.type=="STATION.SET_GRID"||request.type=="STATION.SET_INFO"||request.type=="STATION.SET_STATUS") {
+-                if(preferences_.dynamicInfo){auto settings=station_.state().settings;
+-                if(request.type=="STATION.SET_GRID")settings.grid=request.value;
+-                if(request.type=="STATION.SET_INFO")settings.info=request.value;
+-                if(request.type=="STATION.SET_STATUS")settings.status=request.value;
+-                const auto previous=station_.state().settings;const auto result=station_.configure(settings);if(!result.ok)throw std::runtime_error(result.message);
+-                if(!persistentStation_)persistentStation_=previous;configureEngine();refreshState();}
++                auto updates=dynamicStation_;const auto value=wxString::FromUTF8(request.value).Strip(wxString::both).ToStdString(wxConvUTF8);
++                if(request.type=="STATION.SET_GRID")updates.grid=value;
++                if(request.type=="STATION.SET_INFO")updates.info=value;
++                if(request.type=="STATION.SET_STATUS")updates.status=value;
++                const auto baseline=persistentStation_.value_or(station_.state().settings);
++                const auto result=station_.configure(updates.effective(baseline,preferences_.dynamicInfo));if(!result.ok)throw std::runtime_error(result.message);
++                persistentStation_=baseline;dynamicStation_=std::move(updates);configureEngine();refreshState();
+             } else if(request.type=="TX.SET_TEXT") {if(engine_.status().framesRemaining&&!engine_.status().messageEnded)throw std::runtime_error("Composer is locked during transmission.");draft(wxString::FromUTF8(request.value));}
+             else if(request.type=="TX.SEND_MESSAGE"&&!request.value.empty()){const auto result=engine_.queueMessage(request.value);if(!result.ok)throw std::runtime_error(result.message);}
+             else if(request.type=="WINDOW.RAISE"){if(IsIconized())Iconize(false);Show();Raise();}
+@@ -1337,6 +1338,14 @@
+     else {if(visible&&!chatCalls_->IsSplit()){callsPane_->Show();chatCalls_->SplitVertically(chatPane_,callsPane_,chatCalls_->GetClientSize().x-callsWidth_-chatCalls_->GetSashSize());}else if(!visible&&chatCalls_->IsSplit()){chatCalls_->Unsplit(callsPane_);callsPane_->Hide();}}
+     activitiesPane_->Show();chatPane_->Show();root_->Layout();fittingPanels_=wasFitting;fitPanelSizes();fitTable(bandTable_,5);fitTable(callTable_,0);
+ }
++Result MainFrame::configureStationSettings(const StationSettings& settings,bool dynamic){
++    auto candidate=station_;auto result=candidate.configure(settings);if(!result.ok)return result;
++    const auto baseline=candidate.state().settings;auto updates=dynamicStation_;
++    updates.enabling(preferences_.dynamicInfo,dynamic);
++    result=candidate.configure(updates.effective(baseline,dynamic));if(!result.ok)return result;
++    result=station_.configure(candidate.state().settings);
++    if(result.ok){persistentStation_=baseline;dynamicStation_=std::move(updates);}return result;
++}
+ void MainFrame::openSettings() {
+     if (engine_.status().framesRemaining) { SetStatusText("Halt transmission before editing radio settings."); return; }
+     apply({Operation::EnableTransmitter,0},false);
+@@ -1344,7 +1353,7 @@
+     std::vector<AudioDevice> devices;
+     try { if (!smokeTest_) devices = engine_.devices(); }
+     catch (const std::exception& e) { SetStatusText(wxString::FromUTF8(e.what())); }
+-    SettingsDialog dialog(this, station_.state().settings,audio_,devices,preferences_,rig_,smokeTest_ ? nullptr : &engine_,engine_.messagingStatus().settings,apiSettings_,reportingSettings_);
++    SettingsDialog dialog(this, persistentStation_.value_or(station_.state().settings),audio_,devices,preferences_,rig_,smokeTest_ ? nullptr : &engine_,engine_.messagingStatus().settings,apiSettings_,reportingSettings_);
+     while (dialog.ShowModal() == wxID_OK) {
+         bool readable=true;for(auto theme:{UiTheme::Light,UiTheme::Dark}){auto sample=dialog.preferences();sample.theme=theme;for(unsigned kind=0;kind<4;++kind)if(contrast(highlightColor(sample,kind),palette(theme).field)<4.5||contrast(highlightColor(sample,kind),palette(theme).alternate)<4.5)readable=false;}if(!readable){wxMessageBox("Choose highlight colors with at least 4.5:1 contrast against their light/dark activity backgrounds.","Highlight contrast",wxOK|wxICON_WARNING,&dialog);continue;}
+         try {frequencyPresets(dialog.preferences().frequencies);}catch(const std::exception& error){wxMessageBox(wxString::FromUTF8(error.what()),"Frequency list",wxOK|wxICON_WARNING,&dialog);continue;}
+@@ -1355,9 +1364,8 @@
+         if (dialog.audio().tciInput && dialog.rig().model != tciRigModel) { wxMessageBox("TCI RX audio requires the TCI rig selection.","Radio Settings",wxOK|wxICON_WARNING,&dialog); continue; }
+         const auto validRig = validateRigConfiguration(dialog.rig());
+         if (!validRig.ok) { wxMessageBox(wxString::FromUTF8(validRig.message),"Radio Settings",wxOK|wxICON_WARNING,&dialog); continue; }
+-        const auto result = station_.configure(dialog.settings());
++        const auto result = configureStationSettings(dialog.settings(),dialog.preferences().dynamicInfo);
+         if (result.ok) {
+-            persistentStation_.reset();
+             const bool restart = engine_.status().monitoring && !engine_.status().replay;
+             const bool rigChanged = rig_ != dialog.rig();
+             rig_ = dialog.rig(); audio_ = dialog.audio(); preferences_ = dialog.preferences();
+@@ -1875,6 +1883,29 @@
+         station_.configure(savedStation);station_.dispatch({Operation::SetOffset,savedOffset});
+         transcript_=savedTranscript;importedTranscript_=savedImported;refreshState();
+     }
++    {
++        const auto savedStation=station_.state().settings;const auto savedPersistent=persistentStation_;const auto savedOverrides=dynamicStation_;const bool savedDynamic=preferences_.dynamicInfo;
++        const StationSettings baseline{"N0CALL","EM73AA","SAVED INFO","SAVED STATUS"};
++        station_.configure(baseline);persistentStation_.reset();dynamicStation_={};preferences_.dynamicInfo=false;
++        const auto api=[this](const char* type,const char* value){handleApiRequest({3101,0,type,value,{},{}});};
++        api("STATION.SET_INFO","  API INFO  ");api("STATION.SET_STATUS","  API STATUS  ");api("STATION.SET_GRID","FN31PR");
++        if(station_.state().settings!=baseline)return fail(__LINE__);
++        if(!configureStationSettings(baseline,true).ok)return fail(__LINE__);preferences_.dynamicInfo=true;
++        if(station_.state().settings.grid!="EM73AA"||station_.state().settings.info!="API INFO"||station_.state().settings.status!="API STATUS")return fail(__LINE__);
++        api("STATION.SET_GRID"," fn31pr ");if(station_.state().settings.grid!="FN31PR"||persistentStation_->grid!="EM73AA")return fail(__LINE__);
++        api("STATION.SET_GRID","FN");if(station_.state().settings.grid!="EM73AA"||station_.state().settings.info!="API INFO")return fail(__LINE__);
++        api("STATION.SET_GRID","ZZ99");if(station_.state().settings.grid!="EM73AA"||dynamicStation_.grid!="FN")return fail(__LINE__);
++        api("STATION.SET_GRID","");api("STATION.SET_INFO"," \t ");
++        if(station_.state().settings.info!="SAVED INFO"||station_.state().settings.status!="API STATUS"||*persistentStation_!=baseline)return fail(__LINE__);
++        SettingsDialog stationDialog(this,*persistentStation_,audio_,{},preferences_);
++        if(stationDialog.settings()!=baseline)return fail(__LINE__);
++        auto edited=baseline;edited.info="EDITED INFO";edited.status="EDITED STATUS";edited.grid="EM74";
++        if(!configureStationSettings(edited,true).ok||*persistentStation_!=edited||station_.state().settings.info!="EDITED INFO"||station_.state().settings.status!="API STATUS")return fail(__LINE__);
++        if(!configureStationSettings(edited,false).ok||station_.state().settings!=edited)return fail(__LINE__);preferences_.dynamicInfo=false;
++        if(!configureStationSettings(edited,true).ok||station_.state().settings.status!="API STATUS")return fail(__LINE__);preferences_.dynamicInfo=true;
++        api("STATION.SET_STATUS","");if(station_.state().settings!=edited)return fail(__LINE__);
++        station_.configure(savedStation);persistentStation_=savedPersistent;dynamicStation_=savedOverrides;preferences_.dynamicInfo=savedDynamic;configureEngine();refreshState();
++    }
+     return activities_->IsSplit()&&chatCalls_->IsSplit()&&chatText_->IsSplit() && !engine_.status().monitoring && !engine_.status().armed && !station_.dispatch({Operation::Send}).ok;
+ }
+ void MainFrame::keyboardCommand(int id){auto* item=GetMenuBar()->FindItem(id);if(!item||!item->IsEnabled())return;wxCommandEvent event(wxEVT_MENU,id);if(item->IsCheckable()){const bool value=!item->IsChecked();item->Check(value);event.SetInt(value);}GetEventHandler()->ProcessEvent(event);}
+--- a/pro/messaging/Messaging.cpp
++++ b/pro/messaging/Messaging.cpp
+@@ -292,7 +292,8 @@
+     if(started&&!transmittedText.empty()){lastTx_=wireText(transmittedText);lastTxMs_=now;}
+     else if(completed){lastTx_=wireText(text);lastTxMs_=now;}
+     if(completed&&request&&request->deliveryId)store_->delivered(request->deliveryId,request->recipient);
+-    if(settings_.writeLogs&&started)store_->logTransmit(text,now,c.station.requestedDialHz,completed);
++    const auto sent=!transmittedText.empty()?wireText(transmittedText):completed?wireText(text):std::string{};
++    if(settings_.writeLogs&&started&&!sent.empty())store_->logTransmit(sent,now,c.station.requestedDialHz,completed);
+ }
+ void MessagingService::cancel(bool disableModes,std::int64_t now,Speed speed) {
+     std::lock_guard lock(mutex_);pending_.clear();inFlight_.clear();receiving_.clear();directedReceiving_.clear();
+@@ -325,7 +326,7 @@
+ MessagingStatus MessagingService::status() const { std::lock_guard lock(mutex_);return {settings_,pending_,nextHeartbeat_,nextCq_,store_->unreadCount(),watchdog_,message_,heartbeatPaused_}; }
+ std::string MessagingService::expand(const std::string& source,const MessagingContext& c,std::int64_t now,bool prune) const {
+     std::lock_guard lock(mutex_);std::map<std::string,std::string> values{{"<MYCALL>",c.station.settings.callsign},{"<MYGRID4>",c.station.settings.grid.substr(0,4)},{"<MYGRID12>",c.station.settings.grid.substr(0,12)},
+-        {"<MYINFO>",c.station.settings.info},{"<MYSTATUS>",c.station.settings.status},{"<MYHB>",settings_.heartbeatText},{"<MYCQ>",settings_.cqText},{"<MYREPLY>",settings_.replyText},
++        {"<MYINFO>",c.station.settings.info},{"<MYSTATUS>",c.station.settings.status},{"<MYHB>",settings_.heartbeatText},{"<MYCQ>",trim(settings_.cqText).empty()?std::string{}:cqMessageTemplate(settings_.cqText)},{"<MYREPLY>",settings_.replyText},
+         {"<MYVERSION>","JS8CALL PRO " JS8PRO_VERSION},{"<MYIDLE>",now-lastUser_<60000?"0M":ageText(now,lastUser_)}};
+     if(const auto found=heard_.find(c.selectedCall);found!=heard_.end()){values["<CALL>"]=c.selectedCall;if(found->second.snr> -31)values["<SNR>"]=snr(found->second.snr);values["<TDELTA>"]=std::to_string(static_cast<int>(found->second.driftSeconds*1000))+" MS";}
+     std::string out=source;for(int pass=0;pass<4;++pass) { const auto before=out;for(const auto& [key,value]:values){std::size_t pos=0;while((pos=out.find(key,pos))!=std::string::npos){const auto v=upper(value);out.replace(pos,key.size(),v);pos+=v.size();}}if(out==before)break; }
+--- a/pro/import/OriginalImport.cpp
++++ b/pro/import/OriginalImport.cpp
+@@ -59,11 +59,11 @@
+     const auto raw=[&](const char* key){const auto full=prefix+key;mapped.insert(full);return file.value(full);};
+     const auto string=[&](const char* old,const char* next){const auto v=raw(old);if(v.isValid())out.values[next]=s(v.toString());};
+     const auto number=[&](const char* old,const char* next,int minimum,int maximum){const auto v=raw(old);if(v.isValid()){bool ok=false;const int value=v.toInt(&ok);if(ok&&value>=minimum&&value<=maximum)out.values[next]=std::to_string(value);else out.warnings.push_back(std::string(old)+": unsupported/out-of-range value omitted.");}};
+-    const auto boolean=[&](const char* old,const char* next,bool invert=false){const auto v=raw(old);if(v.isValid())out.values[next]=((v.canConvert<int>()?v.toInt()!=0:v.toBool())!=invert)?"1":"0";};
++    const auto boolean=[&](const char* old,const char* next,bool invert=false){const auto v=raw(old);if(v.isValid()){bool numericOk=false;const int numeric=v.toInt(&numericOk);out.values[next]=((numericOk?numeric!=0:v.toBool())!=invert)?"1":"0";}};
+     for(const auto& [old,next]:std::initializer_list<std::pair<const char*,const char*>>{{"MyCall","station/callsign"},{"MyGrid","station/grid"},{"MyInfo","station/info"},{"MyStatus","station/status"},{"HBMessage","messaging/heartbeatText"},{"CQMessage","messaging/cqText"},{"Reply","messaging/replyText"},{"EOTCharacter","ui/eot"},{"MFICharacter","ui/mfi"},{"UDPServer","api/udpHost"},{"TCPServer","api/tcpHost"},{"aprsServer","reporting/aprsHost"},{"N1MMServer","reporting/n1mmHost"},{"N3FJPServer","reporting/n3fjpHost"}}){const auto key=std::string("Configuration/")+old;string(key.c_str(),next);}
+     for(const auto& [old,next]:std::initializer_list<std::pair<const char*,const char*>>{{"MyGroups","messaging/groups"},{"AutoWhitelist","messaging/allow"},{"AutoBlacklist","messaging/block"},{"HBBlacklist","messaging/hbBlock"},{"SpotBlacklist","reporting/block"}}){const auto v=raw((std::string("Configuration/")+old).c_str());if(v.isValid())out.values[next]=s(v.toStringList().join(' '));}
+     for(const auto& [old,next]:std::initializer_list<std::pair<const char*,const char*>>{{"AutoreplyConfirmation","messaging/confirmation"},{"BeaconAnywhere","messaging/hbAnywhere"},{"HeartbeatQSOPause","messaging/pauseQso"},{"AvoidAllcall","messaging/avoidAllcall"},{"WriteLogs","messaging/writeLogs"},{"Miles","ui/miles"},{"PSKReporterTCPIP","reporting/pskTcp"},{"SpotToAPRS","reporting/aprs"},{"BroadcastToN1MM","reporting/n1mm"},{"BroadcastToN3FJP","reporting/n3fjp"}}){const auto key=std::string("Configuration/")+old;boolean(key.c_str(),next);}
+-    boolean("Configuration/RelayOFF","messaging/relay",true);boolean("Common/SubModeHB","messaging/heartbeatNetworking");boolean("Common/SubModeHBAck","messaging/heartbeatAcks");
++    boolean("Configuration/RelayOFF","messaging/relay",true);boolean("Common/SubModeHB","messaging/heartbeatNetworking");boolean("Common/SubModeHBAck","messaging/heartbeatAcks");boolean("Common/SubModeMultiDecode","decode/multi");
+     number("Configuration/CallsignAging","messaging/agingMinutes",0,1440);number("Configuration/ActivityAging","messaging/activityAgingMinutes",0,1440);number("Configuration/TxIdleWatchdog","messaging/watchdogMinutes",0,1440);number("Common/HBInterval","messaging/heartbeatMinutes",0,1440);number("Common/CQInterval","messaging/cqMinutes",0,1440);number("Common/Freq","console/offsetHz",0,5000);number("Common/SubMode","console/speed",0,4);
+     const auto dial=raw("Common/DialFreq");if(dial.isValid()&&dial.toLongLong()>0&&dial.toLongLong()<=100000000000LL)out.values["console/dialHz"]=std::to_string(dial.toLongLong());
+     for(const auto& [old,next]:std::initializer_list<std::pair<const char*,const char*>>{{"UDPServerPort","api/udpPort"},{"TCPServerPort","api/tcpPort"},{"aprsServerPort","reporting/aprsPort"},{"N1MMServerPort","reporting/n1mmPort"},{"N3FJPServerPort","reporting/n3fjpPort"}})number((std::string("Configuration/")+old).c_str(),next,1,65535);
+--- a/pro/tests/ImportHoppingTests.cpp
++++ b/pro/tests/ImportHoppingTests.cpp
+@@ -26,9 +26,18 @@
+     {QSettings settings(QString::fromStdString(ini.string()),QSettings::IniFormat);settings.setValue("Configuration/MyCall","K1ABC/P");settings.setValue("Configuration/MyGrid","FN31AA");settings.setValue("Configuration/MyGroups",QStringList{"@GROUP","@SECOND"});settings.setValue("Configuration/Macros",QStringList{"HELLO <MYCALL>","TNX 73"});settings.setValue("Configuration/RelayOFF",false);settings.setValue("Configuration/PSKReporter",true);settings.setValue("Configuration/AutoSwitchBands",true);settings.setValue("Configuration/AutoreplyOnAtStartup",true);settings.setValue("Configuration/SoundInName","Original sound device");settings.setValue("Configuration/PTTMethod",QVariant::fromValue(legacy::Enum<3>{1}));settings.setValue("Configuration/CATDataBits",QVariant::fromValue(legacy::Enum<0>{8}));settings.setValue("Configuration/DataMode",QVariant::fromValue(legacy::Enum<6>{2}));settings.setValue("Configuration/TXAudioSource",QVariant::fromValue(legacy::Enum<4>{1}));settings.setValue("Common/DialFreq",qulonglong(14078000));settings.setValue("Common/SubMode",4);settings.setValue("Common/SubModeHBAck",true);settings.setValue("MainWindow/RXActivity","<p>K1ABC: CQ &amp; HELLO</p><p>N0CALL: TEST</p>");
+         const auto begin=QDateTime(QDate(2000,1,1),QTime(22,0),QTimeZone("UTC")),end=QDateTime(QDate(2000,1,1),QTime(2,0),QTimeZone("UTC"));settings.setValue("Configuration/stations",QVariant::fromValue(QList<legacy::Station>{{"80m",3578000,begin,end,"NIGHT"}}));settings.setValue("Configuration/FrequenciesForRegionModes_01",QVariant::fromValue(QList<legacy::Frequency>{{14078000,1,0},{7078000,1,0}}));
+         settings.setValue("CallActivity/N0CALL",QVariantMap{{"grid","EM73"},{"snr",-12},{"dial",qlonglong(14078000)},{"freq",1500},{"utcTimestamp","2026-12-28 12:00:00"},{"ackTimestamp","2026-12-28 12:00:00"},{"submode",4}});settings.setValue("MultiSettings/Portable/Configuration/MyCall","N0CALL");settings.setValue("MultiSettings/Portable/Configuration/MyGrid","EM73");settings.sync();}
++    // MainWindow persists simultaneous decoding under Common/SubModeMultiDecode.
++    const auto decoderIni=root/"decoder-settings.ini";
++    for(const bool enabled:{false,true}){
++        {QSettings decoder(QString::fromStdString(decoderIni.string()),QSettings::IniFormat);decoder.setValue("Configuration/MyCall","N0CALL");decoder.setValue("MultiSettings/Portable/Configuration/MyCall","N0CALL/P");decoder.setValue("Common/SubModeMultiDecode",enabled);decoder.setValue("MultiSettings/Portable/Common/SubModeMultiDecode",!enabled);decoder.sync();}
++        require(inspectOriginal(decoderIni.string()).values.at("decode/multi")== (enabled?"1":"0"),"Original simultaneous-decoder preference lost");
++        require(inspectOriginal(decoderIni.string(),"Portable").values.at("decode/multi")== (enabled?"0":"1"),"Named-configuration decoder preference lost");
++    }
++    {QSettings decoder(QString::fromStdString(decoderIni.string()),QSettings::IniFormat);decoder.remove("Common/SubModeMultiDecode");decoder.sync();}
++    require(!inspectOriginal(decoderIni.string()).values.contains("decode/multi"),"Missing decoder preference overrides Pro default");
+     // The enum wire format is upstream qt_helpers.hpp's C string, not its integer value.
+     QByteArray encoded;QDataStream stream(&encoded,QIODevice::WriteOnly);stream<<legacy::Enum<3>{1};QByteArray reference;QDataStream original(&reference,QIODevice::WriteOnly);original<<"PTT_method_CAT";require(encoded==reference,"Legacy enum stream differs from upstream C-string format");
+-    require(argc==2,"Missing independent settings writer");const auto independent=root/"upstream-real.ini";require(QProcess::execute(QString::fromLocal8Bit(argv[1]),{QString::fromStdString(independent.string())})==0,"Original settings writer failed");const auto actual=inspectOriginal(independent.string());require(actual.values.at("rig/ptt")=="3"&&actual.values.at("rig/dataBits")=="7","Unchanged upstream enum metadata did not import");require(actual.values.at("audio/outputChannel")=="2"&&actual.values.at("audio/inputChannel")=="1","Original Both output/Right input channels changed");const auto actualHops=parseHopSchedule(actual.values.at("hopping/schedule"));require(actualHops.size()==1&&actualHops[0].start==21*3600+30*60&&actualHops[0].end==6*3600+15*60&&actualHops[0].frequency==7078000,"Original StationList stream did not import");require(frequencyPresets(actual.values.at("ui/frequencies")).front().dialHz==7078000,"Original FrequencyList stream did not import");
++    require(argc==2,"Missing independent settings writer");const auto independent=root/"upstream-real.ini";require(QProcess::execute(QString::fromLocal8Bit(argv[1]),{QString::fromStdString(independent.string())})==0,"Original settings writer failed");const auto actual=inspectOriginal(independent.string());require(actual.values.at("rig/ptt")=="3"&&actual.values.at("rig/dataBits")=="7","Unchanged upstream enum metadata did not import");require(actual.values.at("audio/outputChannel")=="2"&&actual.values.at("audio/inputChannel")=="1","Original Both output/Right input channels changed");require(actual.values.at("decode/multi")=="1"&&actual.values.at("ui/dynamicInfo")=="1"&&actual.values.at("messaging/relay")=="0"&&actual.values.at("messaging/heartbeatAcks")=="0","Actual upstream INI true/false boolean values changed during import");const auto actualHops=parseHopSchedule(actual.values.at("hopping/schedule"));require(actualHops.size()==1&&actualHops[0].start==21*3600+30*60&&actualHops[0].end==6*3600+15*60&&actualHops[0].frequency==7078000,"Original StationList stream did not import");require(frequencyPresets(actual.values.at("ui/frequencies")).front().dialHz==7078000,"Original FrequencyList stream did not import");
+     const auto originalIni=content(ini);const auto plan=inspectOriginal(ini.string());require(plan.values.at("rig/ptt")=="1"&&plan.values.at("rig/dataBits")=="8"&&plan.values.at("rig/mode")=="2"&&plan.values.at("rig/dataPtt")=="1","Original custom-enum settings did not map");require(plan.values.at("station/callsign")=="K1ABC/P"&&plan.values.at("messaging/groups")=="@GROUP @SECOND","Station/lists were lost");require(parseHopSchedule(plan.values.at("hopping/schedule")).front().start==22*3600,"Original station stream did not import schedule");require(frequencyPresets(plan.values.at("ui/frequencies")).size()==2,"Original frequency stream did not import");require(plan.receiveText=="K1ABC: CQ & HELLO\nN0CALL: TEST","RX HTML/plain text conversion failed");require(plan.values.at("hopping/enabled")=="0"&&plan.values.at("reporting/enabled")=="0"&&plan.values.at("messaging/autoReplyOnStartup")=="0","Import restored active automation");require(originalConfigurations(ini.string()).size()==2&&inspectOriginal(ini.string(),"Portable").values.at("station/callsign")=="N0CALL","Named upstream configuration import failed");
+     {MessageStore store(source.string());InboxItem message;message.from="N0CALL";message.to="@GROUP";message.text="ORIGINAL MESSAGE";message.type="STORE";message.utcMs=1700000000000LL;const auto id=store.put(message);store.delivered(id,"K2XYZ");}
+     sqlite3* wal=nullptr;require(sqlite3_open((source/"inbox.db3").string().c_str(),&wal)==SQLITE_OK,"Could not open WAL fixture");require(sqlite3_exec(wal,"PRAGMA journal_mode=WAL",nullptr,nullptr,nullptr)==SQLITE_OK,"Could not enable WAL fixture");{MessageStore active(source.string());InboxItem unread;unread.from="W9XYZ";unread.to="K1ABC/P";unread.text="COMMITTED WAL MESSAGE";unread.utcMs=1700000000000LL;active.put(unread);}require(fs::exists(source/"inbox.db3-wal"),"Fixture did not retain uncheckpointed WAL history");
+--- a/pro/tests/LegacySettingsReference.cpp
++++ b/pro/tests/LegacySettingsReference.cpp
+@@ -16,4 +16,4 @@
+ ENUM_QDATASTREAM_OPS_IMPL(TransceiverFactory,PTTMethod)
+ ENUM_QDATASTREAM_OPS_IMPL(TransceiverFactory,TXAudioSource)
+ ENUM_QDATASTREAM_OPS_IMPL(TransceiverFactory,SplitMode)
+-int main(int argc,char** argv){QCoreApplication app(argc,argv);if(argc!=2)return 2;Radio::register_types();qRegisterMetaType<StationList::Stations>("Stations");qRegisterMetaType<FrequencyList_v2::FrequencyItems>("FrequencyItems_v2");qRegisterMetaType<TransceiverFactory::PTTMethod>("TransceiverFactory::PTTMethod");qRegisterMetaType<TransceiverFactory::DataBits>("TransceiverFactory::DataBits");QSettings file(QString::fromLocal8Bit(argv[1]),QSettings::IniFormat);file.setValue("Configuration/AudioOutputChannel","Both");file.setValue("Configuration/AudioInputChannel","Right");file.setValue("Configuration/MyCall","W1AW/P");file.setValue("Configuration/MyGrid","FN31PR");file.setValue("Configuration/PTTMethod",QVariant::fromValue(TransceiverFactory::PTT_method_RTS));file.setValue("Configuration/CATDataBits",QVariant::fromValue(TransceiverFactory::seven_data_bits));const auto start=QDateTime(QDate(2000,1,1),QTime(21,30),QTimeZone("UTC")),end=QDateTime(QDate(2000,1,1),QTime(6,15),QTimeZone("UTC"));file.setValue("Configuration/stations",QVariant::fromValue(StationList::Stations{{"40m",7078000,start,end,"ORIGINAL STREAM"}}));file.setValue("Configuration/FrequenciesForRegionModes_01",QVariant::fromValue(FrequencyList_v2::FrequencyItems{{7078000,Modes::JS8,IARURegions::R2}}));file.sync();return file.status()==QSettings::NoError?0:1;}
++int main(int argc,char** argv){QCoreApplication app(argc,argv);if(argc!=2)return 2;Radio::register_types();qRegisterMetaType<StationList::Stations>("Stations");qRegisterMetaType<FrequencyList_v2::FrequencyItems>("FrequencyItems_v2");qRegisterMetaType<TransceiverFactory::PTTMethod>("TransceiverFactory::PTTMethod");qRegisterMetaType<TransceiverFactory::DataBits>("TransceiverFactory::DataBits");QSettings file(QString::fromLocal8Bit(argv[1]),QSettings::IniFormat);file.setValue("Common/SubModeMultiDecode",true);file.setValue("Common/SubModeHBAck",false);file.setValue("Configuration/AutoGrid",true);file.setValue("Configuration/RelayOFF",true);file.setValue("Configuration/AudioOutputChannel","Both");file.setValue("Configuration/AudioInputChannel","Right");file.setValue("Configuration/MyCall","W1AW/P");file.setValue("Configuration/MyGrid","FN31PR");file.setValue("Configuration/PTTMethod",QVariant::fromValue(TransceiverFactory::PTT_method_RTS));file.setValue("Configuration/CATDataBits",QVariant::fromValue(TransceiverFactory::seven_data_bits));const auto start=QDateTime(QDate(2000,1,1),QTime(21,30),QTimeZone("UTC")),end=QDateTime(QDate(2000,1,1),QTime(6,15),QTimeZone("UTC"));file.setValue("Configuration/stations",QVariant::fromValue(StationList::Stations{{"40m",7078000,start,end,"ORIGINAL STREAM"}}));file.setValue("Configuration/FrequenciesForRegionModes_01",QVariant::fromValue(FrequencyList_v2::FrequencyItems{{7078000,Modes::JS8,IARURegions::R2}}));file.sync();return file.status()==QSettings::NoError?0:1;}
+--- a/pro/tests/StationParityTests.cpp
++++ b/pro/tests/StationParityTests.cpp
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#include "core/DynamicStation.h"
++#include "messaging/Messaging.h"
++#include <QCoreApplication>
++#include <chrono>
++#include <filesystem>
++#include <fstream>
++#include <iostream>
++using namespace js8pro;
++namespace {
++void require(bool ok,const char* text){if(!ok){std::cerr<<text<<'\n';std::exit(1);}}
++MessagingContext context(){MessagingContext c;c.station.settings={"N0CALL","EM73AA","DIPOLE","READY"};c.armed=c.monitoring=c.radioReady=true;return c;}
++void dynamicSettings(){
++    const StationSettings saved{"N0CALL","EM73AA","SAVED INFO","SAVED STATUS"};
++    DynamicStation d;d.grid="FN31PR";d.info="TEMP INFO";d.status="TEMP STATUS";
++    require(d.effective(saved,false)==saved,"Disabled overrides leaked into active station");
++    const auto active=d.effective(saved,true);require(active.grid=="FN31PR"&&active.info=="TEMP INFO"&&active.status=="TEMP STATUS","Runtime overrides not applied independently");
++    require(saved.grid=="EM73AA"&&saved.info=="SAVED INFO","Configured baseline mutated");
++    d.grid="";require(d.effective(saved,true).grid=="EM73AA"&&d.effective(saved,true).info=="TEMP INFO","Empty dynamic grid erased saved grid or another override");
++    d.grid="FN";require(d.effective(saved,true).grid=="EM73AA","Short dynamic grid suppressed configured fallback");
++    d.info="";require(d.effective(saved,true).info=="SAVED INFO"&&d.effective(saved,true).status=="TEMP STATUS","Clearing INFO lost fallback or STATUS override");
++    d.grid="FN31PR";d.enabling(false,true);require(d.grid.empty()&&d.info.empty()&&d.status=="TEMP STATUS","Enabling dynamic info must clear stale location only");
++    d.grid="FN31PR";d.enabling(true,true);require(d.grid=="FN31PR","Saving settings while enabled erased live location");
++    auto edited=saved;edited.info="EDITED INFO";edited.grid="EM74";
++    require(d.effective(edited,true).info=="EDITED INFO"&&d.effective(edited,true).grid=="FN31PR","Edited saved baseline did not coexist with independent runtime overrides");
++    d.status.clear();require(d.effective(edited,true).status=="SAVED STATUS","Cleared STATUS erased configured fallback");
++}
++void cqMacros(){
++    auto c=context();MessagingService service(71);MessagingSettings prefs;prefs.cqText="  CQCQCQ <MYGRID4>  ";service.configure(prefs,1700000000000LL);
++    require(service.expand("<MYCQ>",c,1700000000000LL)=="CQ CQ CQ EM73","MYCQ did not normalize legacy text before expanding grid");
++    prefs.cqText="CQCQCQ <MYINFO>";service.configure(prefs,1700000000000LL);
++    require(service.expand("<MYCQ>",c,1700000000000LL)=="CQ CQ CQ DIPOLE","Nested CQ macro expansion failed");
++    prefs.cqText=" \t\n ";service.configure(prefs,1700000000000LL);
++    require(service.expand("X<MYCQ>Y",c,1700000000000LL)=="XY","Empty MYCQ incorrectly invented a fallback call");
++    require(cqMessageTemplate(prefs.cqText)=="CQ CQ CQ <MYGRID4>","On-demand CQ lost its upstream blank-template fallback");
++    require(cqMessageTemplate(" CQCQCQ CQCQCQ ")=="CQ CQ CQ CQ CQ CQ","Legacy CQ normalization skipped repeated instances");
++}
++void transmittedLog(){
++    const auto dir=std::filesystem::temp_directory_path()/("pro-transmit-log-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
++    {
++        MessagingService service(72);service.open(dir.string());MessagingSettings prefs;prefs.writeLogs=true;prefs.autoReply=true;prefs.watchdogMinutes=0;service.configure(prefs,1700000000000LL);auto c=context();
++        const auto read=[&]{std::ifstream in(dir/"ALL.TXT");return std::string(std::istreambuf_iterator<char>(in),{});};
++        service.finished(1,"K1ABC HELLO UNSENT SUFFIX",c,1700000001000LL,false,true,"N0CALL: K1ABC HELLO ");
++        auto log=read();require(log.find("N0CALL: K1ABC HELLO")!=std::string::npos&&log.find("UNSENT")==std::string::npos,"Interrupted TX log claims an unsent suffix");
++        Activity agn;agn.messageId=2;agn.utcMs=agn.lastUtcMs=1700000002000LL;agn.from="K1ABC";agn.to="N0CALL";agn.command=" AGN?";agn.complete=true;
++        service.receive(agn,c,agn.utcMs);auto reply=service.next(c,agn.utcMs);require(reply&&reply->text=="N0CALL: K1ABC HELLO","AGN history differs from actual transmitted prefix");
++        log=read(); // The received AGN request has its own legitimate RX log entry.
++        service.finished(3,"NEVER STARTED",c,1700000003000LL,false,false,{});require(read()==log,"Pre-key cancellation wrote a TX log");
++        service.finished(4,"UNKNOWN PREFIX UNSENT",c,1700000004000LL,false,true,{});require(read()==log,"Interrupted transmission without decoded prefix logged original unsent text");
++        service.finished(5,"K1ABC COMPLETE",c,1700000005000LL,true,true,{});log=read();require(log.find("K1ABC COMPLETE")!=std::string::npos,"Completed transmission without display text lost its log");
++        service.finished(6,"ORIGINAL DRAFT",c,1700000006000LL,true,true,"N0CALL: K1ABC ACTUAL TEXT");log=read();require(log.find("ACTUAL TEXT")!=std::string::npos&&log.find("ORIGINAL DRAFT")==std::string::npos,"Complete TX log ignored actual transmitted text");
++    }
++    std::filesystem::remove_all(dir);
++}
++}
++int main(int argc,char** argv){QCoreApplication app(argc,argv);require(argc==2,"Specify parity case");const std::string which=argv[1];
++    if(which=="dynamic-settings")dynamicSettings();else if(which=="cq-macros")cqMacros();else if(which=="transmitted-log")transmittedLog();else require(false,"Unknown parity case");
++    std::cout<<which<<": PASS\n";
++}

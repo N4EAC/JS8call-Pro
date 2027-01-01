@@ -22,4 +22,4 @@ The destination must not exist. Packaging copies local non-system dependencies, 
 
 The Linux/Windows build paths and Windows OmniRig support are source-level integrations and have not been validated for this beta. Omit the Homebrew prefix on those systems and supply appropriate development packages/toolchains.
 
-BETA 1 revision `v0.21.5-beta.1.4` uses the optimized Release configuration. SpotClient destruction is defined out of line, where its private implementation and template definitions are available; the earlier optimized-link failure is resolved. Debug remains supported.
+BETA 1 revision `v0.21.5-beta.1.5` uses the optimized Release configuration. SpotClient destruction is defined out of line, where its private implementation and template definitions are available; the earlier optimized-link failure is resolved. Debug remains supported.

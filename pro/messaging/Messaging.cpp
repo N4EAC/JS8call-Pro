@@ -292,7 +292,8 @@ void MessagingService::finished(std::uint64_t id,const std::string& text,const M
     if(started&&!transmittedText.empty()){lastTx_=wireText(transmittedText);lastTxMs_=now;}
     else if(completed){lastTx_=wireText(text);lastTxMs_=now;}
     if(completed&&request&&request->deliveryId)store_->delivered(request->deliveryId,request->recipient);
-    if(settings_.writeLogs&&started)store_->logTransmit(text,now,c.station.requestedDialHz,completed);
+    const auto sent=!transmittedText.empty()?wireText(transmittedText):completed?wireText(text):std::string{};
+    if(settings_.writeLogs&&started&&!sent.empty())store_->logTransmit(sent,now,c.station.requestedDialHz,completed);
 }
 void MessagingService::cancel(bool disableModes,std::int64_t now,Speed speed) {
     std::lock_guard lock(mutex_);pending_.clear();inFlight_.clear();receiving_.clear();directedReceiving_.clear();
@@ -325,7 +326,7 @@ std::vector<ApprovalEvent> MessagingService::pollApprovals(std::int64_t now) {
 MessagingStatus MessagingService::status() const { std::lock_guard lock(mutex_);return {settings_,pending_,nextHeartbeat_,nextCq_,store_->unreadCount(),watchdog_,message_,heartbeatPaused_}; }
 std::string MessagingService::expand(const std::string& source,const MessagingContext& c,std::int64_t now,bool prune) const {
     std::lock_guard lock(mutex_);std::map<std::string,std::string> values{{"<MYCALL>",c.station.settings.callsign},{"<MYGRID4>",c.station.settings.grid.substr(0,4)},{"<MYGRID12>",c.station.settings.grid.substr(0,12)},
-        {"<MYINFO>",c.station.settings.info},{"<MYSTATUS>",c.station.settings.status},{"<MYHB>",settings_.heartbeatText},{"<MYCQ>",settings_.cqText},{"<MYREPLY>",settings_.replyText},
+        {"<MYINFO>",c.station.settings.info},{"<MYSTATUS>",c.station.settings.status},{"<MYHB>",settings_.heartbeatText},{"<MYCQ>",trim(settings_.cqText).empty()?std::string{}:cqMessageTemplate(settings_.cqText)},{"<MYREPLY>",settings_.replyText},
         {"<MYVERSION>","JS8CALL PRO " JS8PRO_VERSION},{"<MYIDLE>",now-lastUser_<60000?"0M":ageText(now,lastUser_)}};
     if(const auto found=heard_.find(c.selectedCall);found!=heard_.end()){values["<CALL>"]=c.selectedCall;if(found->second.snr> -31)values["<SNR>"]=snr(found->second.snr);values["<TDELTA>"]=std::to_string(static_cast<int>(found->second.driftSeconds*1000))+" MS";}
     std::string out=source;for(int pass=0;pass<4;++pass) { const auto before=out;for(const auto& [key,value]:values){std::size_t pos=0;while((pos=out.find(key,pos))!=std::string::npos){const auto v=upper(value);out.replace(pos,key.size(),v);pos+=v.size();}}if(out==before)break; }

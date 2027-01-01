@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "core/Station.h"
+#include "core/DynamicStation.h"
 #include "core/Appearance.h"
 #include "core/TextReveal.h"
 #include "engine/RadioEngine.h"
@@ -55,6 +56,7 @@ private:
     void refreshState();
     void tick();
     void openSettings();
+    Result configureStationSettings(const StationSettings&,bool dynamic);
     void loadSettings();
     void saveSettings();
     void draft(const wxString& text);
@@ -138,6 +140,7 @@ private:
     std::map<std::string,Contact> contacts_;
     std::map<std::string,QsoEntry> worked_;
     std::optional<StationSettings> persistentStation_;
+    DynamicStation dynamicStation_;
     Station station_{engine_};
     AudioConfiguration audio_;
     std::optional<std::pair<std::int64_t,int>> pendingRetune_;

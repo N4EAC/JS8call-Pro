@@ -1,21 +1,24 @@
 # JS8call Pro BETA 1 — 0.21.5
 
-Current revision: **v0.21.5-beta.1.4**, optimized Release. Earlier source tags and releases remain available.
+Current revision: **v0.21.5-beta.1.5**, optimized Release. Earlier source tags and releases remain available.
 
-## Audio-control theme correction
+## Parity corrections
 
-The VU meter, RX/TX gain knobs and their panels now follow LIGHT/DARK selection. LIGHT uses an ivory meter face and silver knobs with dark labels/pointers; DARK uses graphite and dark metallic surfaces with pale labels/pointers. Needle, redline and clip warnings remain red, with distinct blue RX and red TX tick accents. Parent/panel backgrounds match the interface.
+- Dynamic API Grid/Info/Status values remain separate from configured settings. Empty values fall back independently; disabled updates stay inactive; enabling clears stale dynamic location. Settings editing uses saved values and retains active overrides without persisting them.
+- Original-settings import retains the simultaneous-decoder preference, including named configurations. Genuine INI true/false flags no longer become false through failed numeric conversion; legacy numeric/custom-enum flags remain supported.
+- `<MYCQ>` applies the same trimmed legacy CQ normalization before nested macro expansion. An empty macro remains empty, while a CQ action retains its upstream default template.
+- Interrupted-TX logs use the text actually started, not the unsent draft suffix. Pre-key cancellations do not write TX entries. AGN and delivery completion rules remain unchanged.
 
-Theme changes preserve gain values, meter calibration, needle dynamics, clip hold, control dimensions and saved panel widths. The independently selected waterfall signal palette remains unchanged. [Implementation and verification](js8call-pro/THEME-AUDIO-CONTROLS.md).
+[Detailed comparison and remaining limits](js8call-pro/BETA-1-PARITY-REVIEW-2.md).
 
-## Validation
+## Verification and installation
 
-The optimized Release build and isolated native UI smoke checks passed in LIGHT and DARK. Repeated theme switching verifies retained gain values and unchanged control/panel dimensions. Both captures were visually inspected. Minimum nominal meter-label contrast is 5.43:1 in LIGHT and 5.04:1 in DARK. [LIGHT preview](images/beta1-light.png) · [DARK preview](images/beta1-dark.png).
+**35/35 offline regressions passed in optimized Release, Debug and ASan/UBSan**. Leak detection is disabled for system/framework allocations. The production native UI checks passed in optimized and sanitizer builds, covering API fallback/enable/clear behavior, settings editing, themes and panel preservation. Import tests include a separate-process writer using original Qt types; packed-frame and recorded-decoder parity contracts remain in the full suite. [Validation](validation.json).
 
-Backend tests were not rerun for this paint-only revision. The preceding `v0.21.5-beta.1.3` passed 32/32 offline regressions in Release and Debug. Previous sanitizer results are historical. [Machine-readable validation](validation.json).
+The portable ZIP passes strict deep signature checks and its executable code matches the tested optimized build. The local installation preserved all five profile files, including settings and panel-width preferences, retained the prior Pro bundle and left Pro closed. No other application was modified, real radio connected or RF transmitted. [Installation record](installation.json).
 
-## Retained behavior and distribution
+## Retained behavior and limits
 
-The previous receive-routing, progressive text, uppercase TX entry, CQ and messaging/telemetry parity fixes remain included. Four JS8 speeds are provided. Audio/TCI transport and modem/wire encoding are unchanged; CW identification remains inactive.
+The previous LIGHT/DARK audio controls, live chat, receive routing, four JS8 speeds, icon and messaging/telemetry corrections remain included. Panel-sizing code, audio/TCI transport and modem/wire encoding are unchanged. CW identification remains inactive.
 
-The download is **macOS arm64**, declared minimum **27.3**, ad-hoc signed without Developer ID signing or notarization. Physical CAT/PTT/RF audio, other platforms, field endurance and complete application parity remain unverified. No real radio/audio device is used for this update. Exact tagged source, checksums and bundled dependency notices/source recipes accompany the app. Installation preservation is recorded in [installation.json](installation.json).
+This remains an unofficial GPL-3.0-or-later beta with incomplete application/platform/field parity. Pro receive logs still use assembled records rather than upstream's per-frame ALL.TXT format. Physical CAT/PTT/RF audio, every server and overnight operation remain unverified. The app is macOS arm64, declared minimum 27.3, ad-hoc signed without Developer ID signing or notarization. Exact tagged source, dependency notices/source recipes and checksums accompany the download.
