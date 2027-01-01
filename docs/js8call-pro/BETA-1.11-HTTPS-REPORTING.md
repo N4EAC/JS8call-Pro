@@ -20,6 +20,6 @@ Public update checks require no token. Missing TLS support, HTTP errors, rate li
 
 Offline tests cover report validation/consent, encoding/injection boundaries, full long-report preservation, update selection and rollback, alongside the existing complete suite and native layout checks. Test counts/results are recorded in `pro/build/beta1-report-review`. A public issue submission, interactive browser sign-in and production self-update are not performed as tests.
 
-Saved settings, panel sizing code, modem/TCI transport and inactive CW ID remain unchanged. This source/package update is prepared locally; installation and GitHub publication require authorization for BETA 1.11.
+Saved settings, panel sizing code, modem/TCI transport and inactive CW ID remain unchanged. BETA 1.11 installation and GitHub publication were explicitly authorized. The local installation preserved all five saved profile files byte-for-byte after orderly quit and left Pro closed.
 
 References: [GitHub new-issue URL queries](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue), [Qt deployment](https://doc.qt.io/qt-6/macos-deployment.html), [qt.conf paths](https://doc.qt.io/qt-6/qt-conf.html).

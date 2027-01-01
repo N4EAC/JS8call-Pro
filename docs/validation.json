@@ -273,7 +273,10 @@
     "radioConnectedByWork": false,
     "physicalAudioDeviceOpenedByWork": false,
     "transmittedByWork": false,
-    "installedAppUntouched": true
+    "allProfileHashesUnchangedDuringInstall": true,
+    "savedProfileFilesPreserved": 5,
+    "panelPreferencesPreserved": true,
+    "proLeftClosed": true
   },
   "bundle": {
     "strictSignatureVerified": true,
@@ -281,9 +284,9 @@
     "textSectionSha256": "39ce434d04581b06dbc12836177e5203493cc4d2d06d56ae214c6647a2c56a6c"
   },
   "deployment": {
-    "installed": false,
+    "installed": true,
     "published": false,
-    "status": "Prepared; awaiting authorization for BETA 1.11"
+    "status": "Installed after explicit authorization; release publication pending."
   },
   "limits": [
     "No issue was posted; browser sign-in and final issue submission remain user steps",
