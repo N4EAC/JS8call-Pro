@@ -271,16 +271,19 @@
     "modemTciMessagingAudioSourceUnchanged": true,
     "existingPreferredWidthsNotReset": true,
     "realSettingsWrittenByWork": false,
-    "installedAppModified": false,
     "otherAppsModified": false,
     "realRadioConnectedByWork": false,
     "physicalAudioDeviceOpenedByWork": false,
-    "transmittedByWork": false
+    "transmittedByWork": false,
+    "allProfileHashesUnchangedDuringInstall": true,
+    "savedProfileFilesPreserved": 5,
+    "panelPreferencesPreserved": true,
+    "proLeftClosedByInstaller": true
   },
   "deployment": {
-    "installed": false,
+    "installed": true,
     "published": false,
-    "status": "Prepared; awaiting authorization for BETA 1.12"
+    "status": "Installed after explicit authorization; release publication pending."
   },
   "limits": [
     "No physical radio or cross-platform runtime validation",
