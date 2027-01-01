@@ -3,6 +3,7 @@
 #include "core/Station.h"
 #include "core/DynamicStation.h"
 #include "core/Appearance.h"
+#include "core/ActivityView.h"
 #include "core/TextReveal.h"
 #include "engine/RadioEngine.h"
 #include "network/Api.h"
@@ -70,6 +71,10 @@ private:
     void updateEngineStatus();
     void receiveActivity(const Activity&);
     void renderActivities();
+    void activityAgingDialog(bool calls);
+    ActivityInbox activityInbox_;
+    std::uint64_t activityInboxRevision_=~std::uint64_t{};
+    std::string activityInboxStation_;
     void renderTranscript();
     void applyFonts();
     void changeFont(int panel, int delta);

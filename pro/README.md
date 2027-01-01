@@ -2,6 +2,8 @@
 
 Standalone C++20/wxWidgets JS8Call client with the upstream JS8 modem and message codec, PortAudio input/output, decoded activity and a measured audio waterfall. It runs without the original JS8Call application. Hamlib CAT/PTT, original Commander/HRD drivers, Windows OmniRig source and TCI CAT/audio are connected. Full upstream feature parity remains in progress.
 
+BETA 1.9 corrects activity aging, inbox flags/pinning, CQ expiry, sort controls, highlighting and age text against upstream. Set the Band Activity auto-clear timer in Settings → Messaging or its right-click menu. [Review and offline evidence](../docs/js8call-pro/BETA-1-PARITY-REVIEW-3.md).
+
 BETA 1.8 adds opt-in automatic WX?/WIND? replies through AUTO/RX/TX, confirmation and watchdog gates. Help includes Weather Help and the supplied GhostNet PDF hosted in the Pro repository. [Behavior and offline tests](../docs/js8call-pro/WEATHER-REPLIES.md).
 
 BETA 1.7 adds GRAY, saved window position, a permanent right-side VU/gain column, cached waterfall rendering, relative TX/TUNE trim, user/radio profiles, notification previews, issue reporting, updates and scheduled weather drafts. [Behavior and limitations](../docs/js8call-pro/BETA-1.7.md). It includes the upstream receive-log fixes and retains the tested 0.21.5 modem/TCI transport.

@@ -1,0 +1,7 @@
+$WORKSPACE/pro/dist/beta1-activity-package/JS8call Pro.app: replacing existing signature
+{
+  "archive": "$WORKSPACE/pro/dist/beta1-activity-assets/JS8call-Pro-BETA-1-0.21.5-activity-Release-macOS-27.3-arm64.zip",
+  "size": 36002412,
+  "machOFiles": 40,
+  "dependencies": 27
+}

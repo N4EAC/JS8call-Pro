@@ -223,7 +223,8 @@ SettingsDialog::SettingsDialog(wxWindow* parent, const StationSettings& settings
     hbMinutes_=messageSpin("Heartbeat repeat (minutes, 0 = on demand)",messaging_.heartbeatMinutes);
     cqMinutes_=messageSpin("CQ repeat (minutes, 0 = on demand)",messaging_.cqMinutes);
     watchdogMinutes_=messageSpin("Idle TX watchdog (minutes, 0 = off)",messaging_.watchdogMinutes);
-    activityAging_=messageSpin("Band activity aging (minutes, 0 = off)",messaging_.activityAgingMinutes);
+    activityAging_=messageSpin("Band Activity auto-clear (minutes, 0 = off)",messaging_.activityAgingMinutes);
+    activityAging_->SetToolTip("Hide messages after this many minutes without new activity. The selected band row stays visible. Logs and chat history are retained.");
     callAging_=messageSpin("Callsign aging (minutes, 0 = unlimited)",messaging_.callsignAgingMinutes);
     const auto join=[](const std::vector<std::string>& values) { wxString out;for(const auto& value:values){if(!out.empty())out+=" ";out+=wxString::FromUTF8(value);}return out; };
     const auto messageText=[&](const char* caption,const wxString& value) { messageFields->Add(new wxStaticText(messagesPage,wxID_ANY,caption),0,wxALIGN_CENTER_VERTICAL);auto* control=new wxTextCtrl(messagesPage,wxID_ANY,value);messageFields->Add(control,1,wxEXPAND);return control; };

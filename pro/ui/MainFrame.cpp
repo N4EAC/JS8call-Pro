@@ -116,7 +116,6 @@ public:
         RenderText(value_,0,rect,dc,state);return true;
     }
 };
-unsigned activityTone(const Activity& a,const UiPreferences& prefs,const std::string& mine){const auto text=wxString::FromUTF8(a.text+" "+a.from+" "+a.to).Upper();if(!mine.empty()&&text.Contains(wxString::FromUTF8(mine).Upper()))return 2;const auto contains=[&](const std::string& words){std::istringstream in(words);std::string word;while(in>>word)if(text.Contains(wxString::FromUTF8(word).Upper()))return true;return false;};if(contains(prefs.primaryWords))return 3;if(contains(prefs.secondaryWords))return 4;return a.command==" CQ"?1:0;}
 wxDataViewListCtrl* table(wxWindow* parent, std::initializer_list<wxString> titles) {
     auto* result = new wxDataViewListCtrl(parent, wxID_ANY, wxDefaultPosition,
         wxDefaultSize, wxDV_ROW_LINES | wxDV_VERT_RULES | wxDV_SINGLE);
@@ -396,9 +395,9 @@ void MainFrame::buildMenus() {
             }
             PopupMenu(&columns); break;
         }
-        case ClearAll: engine_.clearHeard({},true);importedTranscript_.clear();bandActivity_.clear();callActivity_.clear();bandCache_.clear();clearSelectedStation();callSelectedTimes_.clear();clearReceiveActivity();configureEngine();refreshState();renderActivities();renderTranscript();break;
+        case ClearAll: activityInbox_.recovered.clear();engine_.clearHeard({},true);importedTranscript_.clear();bandActivity_.clear();callActivity_.clear();bandCache_.clear();clearSelectedStation();callSelectedTimes_.clear();clearReceiveActivity();configureEngine();refreshState();renderActivities();renderTranscript();break;
         case ClearBand: bandActivity_.clear(); renderActivities(); break;
-        case ClearCalls: engine_.clearHeard();callActivity_.clear();clearSelectedStation();callSelectedTimes_.clear();configureEngine();refreshState();renderActivities();break;
+        case ClearCalls: activityInbox_.recovered.clear();engine_.clearHeard();callActivity_.clear();clearSelectedStation();callSelectedTimes_.clear();configureEngine();refreshState();renderActivities();break;
         case ClearRx: clearReceiveActivity();break;
         case FocusReply: composer_->SetFocus(); break;
         case FocusRx: receive_->SetFocus(); break;
@@ -910,31 +909,30 @@ void MainFrame::renderActivities() {
     const bool hadCallSelection=callTable_->GetSelectedRow()!=wxNOT_FOUND;
     const int previousRow=bandTable_->GetSelectedRow();if(previousRow>=0&&previousRow<static_cast<int>(bandRows_.size()))selectedBand={{bandRows_[previousRow].speed,bandRows_[previousRow].offsetHz}};
     const auto now=wxGetUTCTimeMillis().GetValue();const auto prefs=engine_.messagingStatus().settings;
-    const auto age=[now](const Activity& a){const auto seconds=std::max<wxLongLong_t>(0,(now-(a.lastUtcMs?a.lastUtcMs:a.utcMs))/1000);return seconds<60?wxString::Format("%llds",seconds):wxString::Format("%lldm",seconds/60);};
+    const auto age=[now](const Activity& a){return wxString::FromUTF8(activityAge(activityTimestamp(a),now));};
+    const auto store=engine_.messageStore();const auto call=station_.state().settings.callsign;const auto revision=store->inboxRevision();
+    if(revision!=activityInboxRevision_||call!=activityInboxStation_||(activityInbox_.nextExpiryMs&&now>=activityInbox_.nextExpiryMs)){
+        activityInbox_=activityInbox(store->inbox(),call,now,call==activityInboxStation_?&activityInbox_:nullptr);activityInboxRevision_=revision;activityInboxStation_=call;
+    }
     bandRows_.clear();callRows_.clear();
-    for(const auto& [key,a]:bandActivity_)if((!prefs.activityAgingMinutes||now-a.lastUtcMs<prefs.activityAgingMinutes*60000LL)&&(preferences_.showHeartbeats||(a.to!="@HB"&&a.command!=" HEARTBEAT"&&a.command!=" HEARTBEAT SNR")))bandRows_.push_back(a);
-    for(const auto& [call,a]:callActivity_)if(!call.starts_with("@")&&(call==selectedCall_||!prefs.callsignAgingMinutes||now-a.lastUtcMs<prefs.callsignAgingMinutes*60000LL))callRows_.push_back(a);
-    const auto sort=[](std::vector<Activity>& rows,int by,bool reverse,bool calls){std::stable_sort(rows.begin(),rows.end(),[=](const Activity& a,const Activity& b){
-        int comparison=0;
-        if(by==1)comparison=a.lastUtcMs>b.lastUtcMs?-1:a.lastUtcMs<b.lastUtcMs?1:0;
-        else if(by==2)comparison=a.snr>b.snr?-1:a.snr<b.snr?1:0;
-        else if(by==3)comparison=mode(a.speed).periodSeconds<mode(b.speed).periodSeconds?-1:mode(a.speed).periodSeconds>mode(b.speed).periodSeconds?1:0;
-        else comparison=calls?a.from.compare(b.from):a.offsetHz<b.offsetHz?-1:a.offsetHz>b.offsetHz?1:0;
-        if(!comparison)comparison=a.from.compare(b.from);return reverse?comparison>0:comparison<0;
-    });};
-    sort(bandRows_,preferences_.bandSort,preferences_.bandReverse,false);sort(callRows_,preferences_.callSort,preferences_.callReverse,true);
+    const auto selectedOffset=selectedBand?std::optional<int>(selectedBand->second):std::nullopt;
+    for(const auto& [key,a]:bandActivity_)if(bandActivityVisible(a,prefs.activityAgingMinutes,selectedOffset,preferences_.showHeartbeats,now))bandRows_.push_back(a);
+    auto visibleCalls=callActivity_;for(const auto& [call,a]:activityInbox_.recovered)if(!visibleCalls.contains(call))visibleCalls[call]=a;
+    for(const auto& [call,a]:visibleCalls)if(!call.starts_with("@")&&callActivityVisible(a,prefs.callsignAgingMinutes,selectedCall_,activityInbox_,now))callRows_.push_back(a);
+    sortActivityRows(bandRows_,preferences_.bandSort,preferences_.bandReverse,false,activityInbox_,station_.state().settings.grid);
+    sortActivityRows(callRows_,preferences_.callSort,preferences_.callReverse,true,activityInbox_,station_.state().settings.grid);
     std::vector<Activity> groupRows;for(const auto& call:subscribedGroups(prefs)){Activity row;row.from=call;groupRows.push_back(row);}callRows_.insert(callRows_.begin(),groupRows.begin(),groupRows.end());
     static_cast<ActivityStore*>(bandTable_->GetStore())->prefs=preferences_;static_cast<ActivityStore*>(callTable_->GetStore())->prefs=preferences_;
     bandTable_->Freeze();bandTable_->DeleteAllItems();
-    for(const auto& a:bandRows_){wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::Format("%d",a.offsetHz),age(a),wxString::Format("%+d",a.snr),wxString::Format("%+.1f s",a.driftSeconds),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(a.text)+(!a.sequenceValid?" "+wxString::FromUTF8(preferences_.mfi):a.complete&&a.checksumValid?"  "+wxString::FromUTF8(preferences_.eot):wxString{})})row.push_back(wxVariant(text));bandTable_->AppendItem(row,activityTone(a,preferences_,station_.state().settings.callsign));}bandTable_->Thaw();
+    for(const auto& a:bandRows_){wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::Format("%d",a.offsetHz),age(a),wxString::Format("%+d",a.snr),wxString::Format("%+.1f s",a.driftSeconds),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(bandActivityText(a,preferences_.eot,preferences_.mfi))})row.push_back(wxVariant(text));bandTable_->AppendItem(row,activityHighlight(a,preferences_,station_.state().settings.callsign));}bandTable_->Thaw();
     if(selectedBand)for(unsigned i=0;i<bandRows_.size();++i)if(bandRows_[i].speed==selectedBand->first&&bandRows_[i].offsetHz==selectedBand->second){bandTable_->SelectRow(i);break;}
     callTable_->Freeze();callTable_->DeleteAllItems();unsigned index=0,selected=0;bool hasSelection=false;
     for(const auto& a:callRows_){const auto& call=a.from;
-        if(validGroupAddress(call)){wxVector<wxVariant> row;for(unsigned column=0;column<callTable_->GetColumnCount();++column)row.push_back(wxVariant(column?wxString{}:wxString::FromUTF8(call)));callTable_->AppendItem(row);if(call==selectedCall_){selected=index;hasSelection=true;}++index;continue;}
+        if(validGroupAddress(call)){wxVector<wxVariant> row;for(unsigned column=0;column<callTable_->GetColumnCount();++column)row.push_back(wxVariant(column==0?wxString::FromUTF8(call):column==4&&activityInbox_.has(call)?wxString::FromUTF8("⚑"):wxString{}));callTable_->AppendItem(row);if(call==selectedCall_){selected=index;hasSelection=true;}++index;continue;}
         const auto v=gridVector(station_.state().settings.grid,a.grid,preferences_.miles);const auto contact=contacts_.find(call);const auto logged=worked_.find(baseCall(call));
         const auto name=contact!=contacts_.end()?contact->second.name:logged!=worked_.end()?logged->second.name:std::string{};
         const auto comments=contact!=contacts_.end()?contact->second.comments:logged!=worked_.end()?logged->second.comments:std::string{};
-        wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::FromUTF8(call),wxString::Format("%+d",a.snr),wxString::FromUTF8(a.grid),age(a),a.ackUtc?"★":a.cqUtc?"CQ":"",wxString::Format("%d",a.offsetHz),wxString::Format("%+.1f s",a.driftSeconds),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(v.distance),wxString::FromUTF8(v.bearing),logged!=worked_.end()?"✓":"",wxString::FromUTF8(name),wxString::FromUTF8(comments)})row.push_back(wxVariant(text));callTable_->AppendItem(row,activityTone(a,preferences_,station_.state().settings.callsign));if(call==selectedCall_){selected=index;hasSelection=true;}++index;
+        wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::FromUTF8(call),wxString::Format("%+d",a.snr),wxString::FromUTF8(a.grid),age(a),wxString::FromUTF8(callActivityFlag(a,activityInbox_.has(call),now)),wxString::Format("%d",a.offsetHz),wxString::Format("%+.1f s",a.driftSeconds),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(v.distance),wxString::FromUTF8(v.bearing),logged!=worked_.end()?"✓":"",wxString::FromUTF8(name),wxString::FromUTF8(comments)})row.push_back(wxVariant(text));callTable_->AppendItem(row,activityHighlight(a,preferences_,station_.state().settings.callsign));if(call==selectedCall_){selected=index;hasSelection=true;}++index;
     }
     if(hasSelection&&(!selectedBand||hadCallSelection))callTable_->SelectRow(selected);callTable_->Thaw();fitTable(bandTable_,5);fitTable(callTable_,0);renderingActivities_=false;
 }
@@ -1080,13 +1078,16 @@ void MainFrame::tick() {
         lastAgeSecond_ = second;updateEngineStatus();if(second%15==0)api_.station(apiState());
         unsigned row = 0;
         const auto age = [second](const Activity& a) {
-            const auto seconds = std::max<wxLongLong_t>(0,second-(a.lastUtcMs?a.lastUtcMs:a.utcMs)/1000);
-            return seconds < 60 ? wxString::Format("%llds",seconds) : wxString::Format("%lldm",seconds/60);
+            return wxString::FromUTF8(activityAge(activityTimestamp(a),second*1000));
         };
         for (const auto& a : bandRows_) bandTable_->SetTextValue(age(a),row++,1);
         row = 0;
         for (const auto& a : callRows_) {if(!validGroupAddress(a.from))callTable_->SetTextValue(age(a),row,3);++row;}
-        if(second%15==0)renderActivities();
+        bool dirty=engine_.messageStore()->inboxRevision()!=activityInboxRevision_||(activityInbox_.nextExpiryMs&&clock>=activityInbox_.nextExpiryMs);
+        const auto prefs=engine_.messagingStatus().settings;const auto selectedBand=bandTable_->GetSelectedRow();
+        for(unsigned i=0;i<bandRows_.size();++i)if(int(i)!=selectedBand&&!bandActivityVisible(bandRows_[i],prefs.activityAgingMinutes,{},preferences_.showHeartbeats,clock))dirty=true;
+        for(const auto& a:callRows_)if(!validGroupAddress(a.from)&&(!callActivityVisible(a,prefs.callsignAgingMinutes,selectedCall_,activityInbox_,clock)||callActivityFlag(a,activityInbox_.has(a.from),clock)!=callActivityFlag(a,activityInbox_.has(a.from),clock-1000)))dirty=true;
+        if(dirty||second%15==0)renderActivities();
     }
 }
 void MainFrame::draft(const wxString& text) {
@@ -1139,15 +1140,20 @@ void MainFrame::qsy(){
 }
 void MainFrame::refreshContacts(){contacts_.clear();worked_.clear();for(const auto& c:engine_.messageStore()->contacts())contacts_[c.call]=c;for(const auto& q:engine_.messageStore()->qsos())if(!worked_.contains(baseCall(q.call)))worked_[baseCall(q.call)]=q;}
 void MainFrame::notify(const wxString& title,const wxString& text){if(!preferences_.notificationsEnabled)return;wxNotificationMessage notice(title,text,this);notice.Show();int sound=title=="New callsign"?0:title=="Directed message"?1:title=="Acknowledgment"?2:title=="New inbox message"?3:title=="CQ message"?4:title=="Heartbeat"?5:6;const auto path=wxString::FromUTF8(preferences_.notificationFiles[sound]);if(!path.empty()&&wxFileExists(path))notificationPlayer_.play(path.ToStdString(),preferences_.notificationDevice,preferences_.notificationChannel);else if(preferences_.notificationSound)wxBell();}
+void MainFrame::activityAgingDialog(bool calls){
+    const auto prefs=engine_.messagingStatus().settings;
+    const auto value=wxGetNumberFromUser(calls?"Hide inactive callsigns; selected stations and senders with unread messages stay visible.":"Hide inactive band messages; the selected row stays visible. Logs and chat history are retained.","Minutes (0 = disabled)",calls?"Callsign aging":"Band Activity auto-clear",calls?prefs.callsignAgingMinutes:prefs.activityAgingMinutes,0,1440,this);
+    if(value<0)return;auto updated=prefs;if(calls)updated.callsignAgingMinutes=value;else updated.activityAgingMinutes=value;engine_.configureMessaging(updated);renderActivities();if(!smokeTest_)saveSettings();
+}
 void MainFrame::sortMenu(bool calls,wxWindow* anchor){
     wxMenu menu;const int current=calls?preferences_.callSort:preferences_.bandSort;
-    const wxArrayString labels{calls?"Callsign":"Offset","Most recent","SNR","Speed"};
+    wxArrayString labels{calls?"Callsign":"Offset","Timestamp (oldest first)","SNR","Speed (slowest first)"};if(calls)for(const char* name:{"Offset","Distance","Azimuth","Last ACK"})labels.Add(name);
     for(unsigned i=0;i<labels.size();++i){const int id=wxWindow::NewControlId();menu.AppendRadioItem(id,labels[i])->Check(current==static_cast<int>(i));menu.Bind(wxEVT_MENU,[this,calls,i](wxCommandEvent&){(calls?preferences_.callSort:preferences_.bandSort)=i;renderActivities();if(!smokeTest_)saveSettings();},id);}
     menu.AppendSeparator();const int reverse=wxWindow::NewControlId();menu.AppendCheckItem(reverse,"Reverse order")->Check(calls?preferences_.callReverse:preferences_.bandReverse);menu.Bind(wxEVT_MENU,[this,calls](wxCommandEvent& e){(calls?preferences_.callReverse:preferences_.bandReverse)=e.IsChecked();renderActivities();if(!smokeTest_)saveSettings();},reverse);anchor->PopupMenu(&menu);
 }
 void MainFrame::activityMenu(bool calls){
     const auto* table=calls?callTable_:bandTable_;const int row=table->GetSelectedRow();const auto& rows=calls?callRows_:bandRows_;
-    if(row<0||row>=static_cast<int>(rows.size())){wxMenu menu;const int add=wxWindow::NewControlId();menu.Append(add,"Add New Station or Group...");menu.Bind(wxEVT_MENU,[this](wxCommandEvent&){addStation();},add);const_cast<wxDataViewListCtrl*>(table)->PopupMenu(&menu);return;}const auto a=rows[row];wxMenu menu;
+    if(row<0||row>=static_cast<int>(rows.size())){wxMenu menu;const int add=wxWindow::NewControlId();menu.Append(add,"Add New Station or Group...");menu.Bind(wxEVT_MENU,[this](wxCommandEvent&){addStation();},add);const int timer=wxWindow::NewControlId();menu.Append(timer,calls?"Set callsign aging timer...":"Set Band Activity auto-clear timer...");menu.Bind(wxEVT_MENU,[this,calls](wxCommandEvent&){activityAgingDialog(calls);},timer);const_cast<wxDataViewListCtrl*>(table)->PopupMenu(&menu);return;}const auto a=rows[row];wxMenu menu;
     const auto item=[&](const char* caption,std::function<void()> fn,bool enabled=true){const int id=wxWindow::NewControlId();menu.Append(id,caption)->Enable(enabled);menu.Bind(wxEVT_MENU,[fn](wxCommandEvent&){fn();},id);};
     if(validCallsign(a.from)||validGroupAddress(a.from)) {selectedCall_=a.from;configureEngine();refreshState();menu.AppendSubMenu(directedMenu(),"Directed to "+wxString::FromUTF8(selectedCall_));menu.AppendSeparator();}
     item("Reply",[this,a]{selectedCall_=a.from;draft(wxString::FromUTF8(a.from)+" ");configureEngine();refreshState();},validCallsign(a.from)||validGroupAddress(a.from));
@@ -1166,7 +1172,7 @@ void MainFrame::activityMenu(bool calls){
         wxTextEntryDialog comment(this,"Comment",wxString::FromUTF8(a.from),wxString::FromUTF8(c.comments));if(comment.ShowModal()!=wxID_OK)return;
         try{engine_.messageStore()->contact({a.from,name.GetValue().ToStdString(),comment.GetValue().ToStdString()});refreshContacts();renderActivities();}catch(const std::exception& error){wxMessageBox(wxString::FromUTF8(error.what()),"Contact",wxOK|wxICON_ERROR,this);}
     },validCallsign(a.from));
-    menu.AppendSeparator();item("Clear selected callsign",[this]{clearSelectedStation();configureEngine();refreshState();});item("Sort...",[this,calls]{sortMenu(calls,calls?static_cast<wxWindow*>(callTable_):static_cast<wxWindow*>(bandTable_));});
+    menu.AppendSeparator();item(calls?"Set callsign aging timer...":"Set Band Activity auto-clear timer...",[this,calls]{activityAgingDialog(calls);});item("Clear selected callsign",[this]{clearSelectedStation();configureEngine();refreshState();});item("Sort...",[this,calls]{sortMenu(calls,calls?static_cast<wxWindow*>(callTable_):static_cast<wxWindow*>(bandTable_));});
     const_cast<wxDataViewListCtrl*>(table)->PopupMenu(&menu);
 }
 ApiState MainFrame::apiState() const {
@@ -1176,7 +1182,8 @@ ApiState MainFrame::apiState() const {
     state.queueDepth=static_cast<int>(state.messaging.pending.size());if(!state.queueDepth&&status.framesRemaining&&!status.tuning)state.queueDepth=1;
     state.filterCenterHz=preferences_.filterFollow?state.station.offsetHz:preferences_.filterCenter;
     const auto aging=state.messaging.settings.callsignAgingMinutes;const auto now=wxGetUTCTimeMillis().GetValue();state.nowMs=now;
-    for(const auto& [call,a]:callActivity_)if(!aging||now-a.lastUtcMs<aging*60000LL)state.calls.push_back(a);
+    auto records=callActivity_;for(const auto& [call,a]:activityInbox_.recovered)if(!records.contains(call))records[call]=a;
+    for(const auto& [call,a]:records)if(activityFresh(a,aging,now))state.calls.push_back(a);
     for(const auto& [key,a]:bandActivity_)state.band.push_back(a);return state;
 }
 void MainFrame::processApi() {for(const auto& request:api_.poll())handleApiRequest(request);}
@@ -1460,7 +1467,8 @@ void MainFrame::loadSettings() {
     preferences_.eot=config->Read("ui/eot","♢").ToStdString();preferences_.mfi=config->Read("ui/mfi","……").ToStdString();
     preferences_.frequencies=config->Read("ui/frequencies","").ToStdString();
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool UiPreferences::*>>{{"notificationsEnabled",&UiPreferences::notificationsEnabled},{"notifyCq",&UiPreferences::notifyCq},{"notifyHeartbeat",&UiPreferences::notifyHeartbeat},{"notifyWorked",&UiPreferences::notifyWorked},{"showHeartbeats",&UiPreferences::showHeartbeats},{"miles",&UiPreferences::miles},{"notifyNew",&UiPreferences::notifyNew},{"notifyDirected",&UiPreferences::notifyDirected},{"notifyAck",&UiPreferences::notifyAck},{"notifyInbox",&UiPreferences::notifyInbox},{"notificationSound",&UiPreferences::notificationSound},{"bandReverse",&UiPreferences::bandReverse},{"callReverse",&UiPreferences::callReverse}})preferences_.*member=config->ReadBool("ui/"+wxString(key),preferences_.*member);
-    preferences_.bandSort=std::clamp(static_cast<int>(config->ReadLong("ui/bandSort",0)),0,3);preferences_.callSort=std::clamp(static_cast<int>(config->ReadLong("ui/callSort",0)),0,3);
+    preferences_.bandSort=std::clamp(static_cast<int>(config->ReadLong("ui/bandSort",0)),0,3);preferences_.callSort=std::clamp(static_cast<int>(config->ReadLong("ui/callSort",0)),0,7);
+    migrateActivitySort(preferences_,config->ReadLong("ui/activitySortVersion",1));
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool ReportingSettings::*>>{{"enabled",&ReportingSettings::enabled},{"psk",&ReportingSettings::psk},{"js8",&ReportingSettings::js8},{"aprs",&ReportingSettings::aprs},{"pskTcp",&ReportingSettings::pskTcp},{"n1mm",&ReportingSettings::n1mm},{"n3fjp",&ReportingSettings::n3fjp}})reportingSettings_.*member=config->ReadBool("reporting/"+wxString(key),reportingSettings_.*member);
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,std::string ReportingSettings::*>>{{"pskHost",&ReportingSettings::pskHost},{"js8Host",&ReportingSettings::js8Host},{"aprsHost",&ReportingSettings::aprsHost},{"n1mmHost",&ReportingSettings::n1mmHost},{"n3fjpHost",&ReportingSettings::n3fjpHost}})reportingSettings_.*member=config->Read("reporting/"+wxString(key),wxString::FromUTF8(reportingSettings_.*member)).ToStdString();
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,int ReportingSettings::*>>{{"pskPort",&ReportingSettings::pskPort},{"js8Port",&ReportingSettings::js8Port},{"aprsPort",&ReportingSettings::aprsPort},{"n1mmPort",&ReportingSettings::n1mmPort},{"n3fjpPort",&ReportingSettings::n3fjpPort}})reportingSettings_.*member=std::clamp(static_cast<int>(config->ReadLong("reporting/"+wxString(key),reportingSettings_.*member)),1,65535);
@@ -1521,7 +1529,7 @@ void MainFrame::saveSettings() {
     config->Write("ui/eot",wxString::FromUTF8(preferences_.eot));config->Write("ui/mfi",wxString::FromUTF8(preferences_.mfi));
     config->Write("ui/frequencies",wxString::FromUTF8(preferences_.frequencies));
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool UiPreferences::*>>{{"notificationsEnabled",&UiPreferences::notificationsEnabled},{"notifyCq",&UiPreferences::notifyCq},{"notifyHeartbeat",&UiPreferences::notifyHeartbeat},{"notifyWorked",&UiPreferences::notifyWorked},{"showHeartbeats",&UiPreferences::showHeartbeats},{"miles",&UiPreferences::miles},{"notifyNew",&UiPreferences::notifyNew},{"notifyDirected",&UiPreferences::notifyDirected},{"notifyAck",&UiPreferences::notifyAck},{"notifyInbox",&UiPreferences::notifyInbox},{"notificationSound",&UiPreferences::notificationSound},{"bandReverse",&UiPreferences::bandReverse},{"callReverse",&UiPreferences::callReverse}})config->Write("ui/"+wxString(key),preferences_.*member);
-    config->Write("ui/bandSort",preferences_.bandSort);config->Write("ui/callSort",preferences_.callSort);
+    config->Write("ui/bandSort",preferences_.bandSort);config->Write("ui/callSort",preferences_.callSort);config->Write("ui/activitySortVersion",2);
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool ReportingSettings::*>>{{"enabled",&ReportingSettings::enabled},{"psk",&ReportingSettings::psk},{"js8",&ReportingSettings::js8},{"aprs",&ReportingSettings::aprs},{"pskTcp",&ReportingSettings::pskTcp},{"n1mm",&ReportingSettings::n1mm},{"n3fjp",&ReportingSettings::n3fjp}})config->Write("reporting/"+wxString(key),reportingSettings_.*member);
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,std::string ReportingSettings::*>>{{"pskHost",&ReportingSettings::pskHost},{"js8Host",&ReportingSettings::js8Host},{"aprsHost",&ReportingSettings::aprsHost},{"n1mmHost",&ReportingSettings::n1mmHost},{"n3fjpHost",&ReportingSettings::n3fjpHost}})config->Write("reporting/"+wxString(key),wxString::FromUTF8(reportingSettings_.*member));
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,int ReportingSettings::*>>{{"pskPort",&ReportingSettings::pskPort},{"js8Port",&ReportingSettings::js8Port},{"aprsPort",&ReportingSettings::aprsPort},{"n1mmPort",&ReportingSettings::n1mmPort},{"n3fjpPort",&ReportingSettings::n3fjpPort}})config->Write("reporting/"+wxString(key),reportingSettings_.*member);
@@ -1637,7 +1645,7 @@ bool MainFrame::smokeCheck() {
     apply({Operation::SetSpeed, static_cast<int>(Speed::Slow)}, false);
     apply({Operation::SetOffset, 1725}, false);
     const auto previousDraft=station_.state().draft;const auto savedDirected=preferences_.transmitDirected;preferences_.transmitDirected=false;
-    Activity selectedActivity;selectedActivity.from="K1ABC";selectedActivity.offsetHz=1725;selectedActivity.snr=-12;selectedActivity.speed=Speed::Slow;selectedActivity.utcMs=selectedActivity.lastUtcMs=wxGetUTCTimeMillis().GetValue();
+    Activity selectedActivity;selectedActivity.text="K1ABC: TEST";selectedActivity.from="K1ABC";selectedActivity.offsetHz=1725;selectedActivity.snr=-12;selectedActivity.speed=Speed::Slow;selectedActivity.utcMs=selectedActivity.lastUtcMs=wxGetUTCTimeMillis().GetValue();
     callActivity_["K1ABC"]=selectedActivity;bandActivity_[{int(Speed::Slow),1725}]=selectedActivity;renderActivities();
     int selectedRow=-1;for(unsigned i=0;i<bandRows_.size();++i)if(bandRows_[i].from=="K1ABC")selectedRow=i;
     if(selectedRow<0)return fail(__LINE__);
@@ -1952,6 +1960,24 @@ bool MainFrame::smokeCheck() {
         api("STATION.SET_STATUS","");if(station_.state().settings!=edited)return fail(__LINE__);
         station_.configure(savedStation);persistentStation_=savedPersistent;dynamicStation_=savedOverrides;preferences_.dynamicInfo=savedDynamic;configureEngine();refreshState();
     }
+    {
+        const auto savedBand=bandActivity_;const auto savedCalls=callActivity_;const auto savedStation=station_.state().settings;const auto savedPrefs=engine_.messagingStatus().settings;const auto savedSelected=selectedCall_;
+        const int savedBandWidth=bandWidth_,savedCallsWidth=callsWidth_,savedShare=receiveShare_;
+        station_.configure({"W7XYZ/P","EM73",{}, {}});bandActivity_.clear();callActivity_.clear();clearSelectedStation();
+        auto p=savedPrefs;p.activityAgingMinutes=p.callsignAgingMinutes=0;p.groups.clear();p.avoidAllcall=false;engine_.configureMessaging(p);
+        const auto now=wxGetUTCTimeMillis().GetValue();Activity a;a.from="K1XYZ";a.offsetHz=1000;a.messageId=99301;a.utcMs=a.lastUtcMs=now-180000;a.text="K1XYZ: TEST";
+        auto b=a;b.from="K2XYZ";b.offsetHz=2000;b.messageId=99302;b.text="K2XYZ: TEST";
+        bandActivity_[{0,1000}]=a;bandActivity_[{0,2000}]=b;callActivity_[a.from]=a;callActivity_[b.from]=b;renderActivities();
+        bandTable_->SelectRow(0);p.activityAgingMinutes=p.callsignAgingMinutes=1;engine_.configureMessaging(p);renderActivities();
+        if(bandRows_.size()!=1||bandRows_[0].offsetHz!=1000)return fail(__LINE__);
+        InboxItem inbox;inbox.from="K3ZZZ";inbox.to="W7XYZ";inbox.text="UNREAD";inbox.utcMs=now-3600000;inbox.offsetHz=2500;inbox.type="UNREAD";
+        const auto id=engine_.messageStore()->put(inbox);renderActivities();
+        if(callTable_->GetItemCount()<2||callTable_->GetTextValue(1,0)!="K3ZZZ"||callTable_->GetTextValue(1,4)!=wxString::FromUTF8("⚑"))return fail(__LINE__);
+        engine_.messageStore()->setType(id,"READ");renderActivities();for(const auto& row:callRows_)if(row.from=="K3ZZZ")return fail(__LINE__);
+        engine_.messageStore()->setType(id,"UNREAD");renderActivities();keyboardCommand(ClearCalls);for(const auto& row:callRows_)if(row.from=="K3ZZZ")return fail(__LINE__);
+        engine_.messageStore()->erase(id);bandActivity_=savedBand;callActivity_=savedCalls;station_.configure(savedStation);selectedCall_=savedSelected;engine_.configureMessaging(savedPrefs);configureEngine();renderActivities();refreshState();
+        if(savedBandWidth!=bandWidth_||savedCallsWidth!=callsWidth_||savedShare!=receiveShare_)return fail(__LINE__);
+    }
     return activities_->IsSplit()&&chatCalls_->IsSplit()&&chatText_->IsSplit() && !engine_.status().monitoring && !engine_.status().armed && !station_.dispatch({Operation::Send}).ok;
 }
 void MainFrame::keyboardCommand(int id){auto* item=GetMenuBar()->FindItem(id);if(!item||!item->IsEnabled())return;wxCommandEvent event(wxEVT_MENU,id);if(item->IsCheckable()){const bool value=!item->IsChecked();item->Check(value);event.SetInt(value);}GetEventHandler()->ProcessEvent(event);}
@@ -2007,7 +2033,7 @@ void MainFrame::composerMenu(){wxMenu menu;const auto item=[&](const char* text,
     composer_->PopupMenu(&menu);
 }
 void MainFrame::updateComposerStats(){if(!composerStats_)return;const auto text=engine_.expandMessage(station_.state().draft);if(wireText(text).empty()){composerStats_->SetLabel("");root_->Layout();return;}try{const auto& state=station_.state();const auto frames=encodeMessage(state.settings,text,state.speed,selectedCall_,!preferences_.avoidForcedIdentify);const auto duration=frames.size()*mode(state.speed).periodSeconds;std::istringstream words(text);std::string word;int count=0;while(words>>word)++count;composerStats_->SetLabel(wxString::Format("%zu frames · %zu s · %.1f WPM · %zu characters",frames.size(),duration,duration?count*60.0/duration:0,text.size()));}catch(...){composerStats_->SetLabel("Configure a callsign to estimate message frames and duration.");}root_->Layout();}
-void MainFrame::sessionSave(){if(smokeTest_)return;try{const auto key="session/"+configuration_.ToStdString();if(preferences_.resetActivity){engine_.messageStore()->state(key,"");return;}SessionData saved;for(const auto& [key,a]:bandActivity_)saved.band.push_back(a);for(const auto& [key,a]:callActivity_)saved.calls.push_back(a);for(const auto& [band,cache]:bandCache_)if(band!=activityBand_){for(const auto& [key,a]:cache.first)saved.band.push_back(a);for(const auto& [key,a]:cache.second)saved.calls.push_back(a);}saved.transcript=transcript_;saved.prefix=importedTranscript_;saved.draft=station_.state().draft;engine_.messageStore()->state(key,encodeSession(saved));}catch(const std::exception& e){SetStatusText("History save: "+wxString::FromUTF8(e.what()));}}
+void MainFrame::sessionSave(){if(smokeTest_)return;try{const auto key="session/"+configuration_.ToStdString();if(preferences_.resetActivity){engine_.messageStore()->state(key,"");return;}SessionData saved;for(const auto& [key,a]:bandActivity_)saved.band.push_back(a);for(const auto& [key,a]:callActivity_)saved.calls.push_back(a);for(const auto& [call,a]:activityInbox_.recovered)if(!callActivity_.contains(call))saved.calls.push_back(a);for(const auto& [band,cache]:bandCache_)if(band!=activityBand_){for(const auto& [key,a]:cache.first)saved.band.push_back(a);for(const auto& [key,a]:cache.second)saved.calls.push_back(a);}saved.transcript=transcript_;saved.prefix=importedTranscript_;saved.draft=station_.state().draft;engine_.messageStore()->state(key,encodeSession(saved));}catch(const std::exception& e){SetStatusText("History save: "+wxString::FromUTF8(e.what()));}}
 void MainFrame::sessionLoad(){if(preferences_.resetActivity){bandActivity_.clear();callActivity_.clear();bandCache_.clear();transcript_.clear();importedTranscript_.clear();return;}try{const auto bytes=engine_.messageStore()->state("session/"+configuration_.ToStdString());if(bytes.empty())return;auto saved=decodeSession(bytes);bandActivity_.clear();callActivity_.clear();bandCache_.clear();std::uint64_t id=1ULL<<62;for(auto a:saved.band){a.messageId=++id;const auto band=bandForFrequency(a.dialHz);if(band==activityBand_)bandActivity_[{int(a.speed),a.offsetHz}]=a;else bandCache_[band].first[{int(a.speed),a.offsetHz}]=a;}for(auto a:saved.calls){a.messageId=++id;const auto band=bandForFrequency(a.dialHz);if(band==activityBand_)callActivity_[a.from]=a;else bandCache_[band].second[a.from]=a;}transcript_=std::move(saved.transcript);for(auto& a:transcript_)a.messageId=++id;importedTranscript_=saved.prefix;station_.dispatch({Operation::SetDraft,0,saved.draft});}catch(const std::exception& e){wxLogWarning("History restore: %s",wxString::FromUTF8(e.what()));}}
 void MainFrame::schedulePanelFit(){
     if(panelFitPending_||fittingPanels_||!chatText_||!composer_)return;panelFitPending_=true;
@@ -2065,7 +2091,7 @@ bool MainFrame::addStationAddress(const std::string& call){
 }
 void MainFrame::removeStationAddress(const std::string& call){
     if(validGroupAddress(call)){auto settings=engine_.messagingStatus().settings;setGroupSubscription(settings,call,false);engine_.configureMessaging(settings);}
-    callActivity_.erase(call);engine_.clearHeard(call);callSelectedTimes_.erase(call);if(selectedCall_==call)clearSelectedStation();
+    callActivity_.erase(call);activityInbox_.recovered.erase(call);engine_.clearHeard(call);callSelectedTimes_.erase(call);if(selectedCall_==call)clearSelectedStation();
     if(!smokeTest_)saveSettings();
 }
 void MainFrame::addStation(){wxTextEntryDialog input(this,"Callsign or @GROUP","Add New Station or Group");if(input.ShowModal()!=wxID_OK)return;if(!addStationAddress(input.GetValue().Upper().Strip(wxString::both).ToStdString()))wxMessageBox("Enter a valid callsign or @GROUP.","Station",wxOK|wxICON_WARNING,this);}

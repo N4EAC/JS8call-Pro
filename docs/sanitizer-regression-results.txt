@@ -1,89 +1,95 @@
 Test project $WORKSPACE/pro/build-sanitize
-      Start 35: enhanced-decoder-contract
-      Start 29: audio-ptt-sequencing
- 1/42 Test #29: audio-ptt-sequencing ............................   Passed   84.78 sec
-      Start 28: tci-network-audio-contract
- 2/42 Test #28: tci-network-audio-contract ......................   Passed   68.48 sec
-      Start 42: recorded-modem-parity
- 3/42 Test #35: enhanced-decoder-contract .......................   Passed  182.78 sec
-      Start 32: realtime-recorded-audio
- 4/42 Test #32: realtime-recorded-audio .........................   Passed   18.65 sec
-      Start 33: audio-message-theme-contract
- 5/42 Test #42: recorded-modem-parity ...........................   Passed   58.45 sec
-      Start  6: aether-compatible-playback-emulator
- 6/42 Test #33: audio-message-theme-contract ....................   Passed   15.31 sec
-      Start 41: upstream-encoder-parity
- 7/42 Test #41: upstream-encoder-parity .........................   Passed    7.11 sec
-      Start 15: upstream-reporting-contract
- 8/42 Test  #6: aether-compatible-playback-emulator .............   Passed   15.51 sec
-      Start 36: improved-dictionary-length-contract
- 9/42 Test #15: upstream-reporting-contract .....................   Passed    6.57 sec
-      Start  5: live-tx-tune-gain
-10/42 Test #36: improved-dictionary-length-contract .............   Passed    5.41 sec
-      Start 30: rig-cat-ptt-contract
-11/42 Test  #5: live-tx-tune-gain ...............................   Passed    4.16 sec
-      Start 27: upstream-commander-contract
-12/42 Test #30: rig-cat-ptt-contract ............................   Passed    4.63 sec
-      Start 10: repeated-fault-and-connection-recovery
-13/42 Test #27: upstream-commander-contract .....................   Passed    4.11 sec
-      Start  9: messaging-soak-contract
-14/42 Test #10: repeated-fault-and-connection-recovery ..........   Passed    4.31 sec
-      Start 14: upstream-api-contract
-15/42 Test  #9: messaging-soak-contract .........................   Passed    3.55 sec
-      Start 38: upstream-receive-log-directed-format
-16/42 Test #14: upstream-api-contract ...........................   Passed    2.30 sec
-      Start 16: messaging-workflows
-17/42 Test #38: upstream-receive-log-directed-format ............   Passed    2.07 sec
-      Start 13: upstream-import-and-band-hopping
-18/42 Test #13: upstream-import-and-band-hopping ................   Passed    2.15 sec
-      Start 12: controls-settings-shortcuts-audio-permissions
-19/42 Test #16: messaging-workflows .............................   Passed    2.84 sec
-      Start 20: upstream-relay-stored-query
-20/42 Test #12: controls-settings-shortcuts-audio-permissions ...   Passed    1.31 sec
-      Start 11: receive-channel-address-live-text
-21/42 Test #11: receive-channel-address-live-text ...............   Passed    1.21 sec
-      Start 17: upstream-dynamic-settings
-22/42 Test #20: upstream-relay-stored-query .....................   Passed    2.83 sec
-      Start 26: upstream-inbox-parity
-23/42 Test #17: upstream-dynamic-settings .......................   Passed    1.03 sec
-      Start 37: upstream-receive-log-frame-format
-24/42 Test #26: upstream-inbox-parity ...........................   Passed    0.98 sec
-      Start 18: upstream-cq-macros
-25/42 Test #18: upstream-cq-macros ..............................   Passed    0.08 sec
-      Start 39: upstream-receive-log-gates-recovery
-26/42 Test #39: upstream-receive-log-gates-recovery .............   Passed    0.54 sec
-      Start 40: improved-dictionary-wire-contract
-27/42 Test #37: upstream-receive-log-frame-format ...............   Passed    1.18 sec
-      Start 21: upstream-relay-command-aliases
-28/42 Test #21: upstream-relay-command-aliases ..................   Passed    1.01 sec
-      Start 22: upstream-query-callsign-identity
-29/42 Test #22: upstream-query-callsign-identity ................   Passed    0.08 sec
-      Start  4: offline-online-features
-30/42 Test #40: improved-dictionary-wire-contract ...............   Passed    1.14 sec
-      Start 24: upstream-heartbeat-open-buffer
-31/42 Test #24: upstream-heartbeat-open-buffer ..................   Passed    0.09 sec
-      Start  8: tci-tx-burst-pcm-continuity
-32/42 Test  #8: tci-tx-burst-pcm-continuity .....................   Passed    0.07 sec
-      Start 25: upstream-tx-queue-order
-33/42 Test #25: upstream-tx-queue-order .........................   Passed    0.08 sec
-      Start 23: upstream-inbox-selection
-34/42 Test #23: upstream-inbox-selection ........................   Passed    0.08 sec
-      Start 19: upstream-transmitted-log
-35/42 Test #19: upstream-transmitted-log ........................   Passed    0.09 sec
-      Start 31: station-contract
-36/42 Test #31: station-contract ................................   Passed    0.02 sec
-      Start  7: tci-write-priority-cancellation
-37/42 Test  #7: tci-write-priority-cancellation .................   Passed    0.01 sec
-      Start 34: decoder-finite-confidence-contract
-38/42 Test #34: decoder-finite-confidence-contract ..............   Passed    0.01 sec
-      Start  1: automatic-weather-query
-39/42 Test  #4: offline-online-features .........................   Passed    0.69 sec
-      Start  2: automatic-weather-gates
-40/42 Test  #1: automatic-weather-query .........................   Passed    1.03 sec
-      Start  3: automatic-weather-wire
-41/42 Test  #2: automatic-weather-gates .........................   Passed    0.86 sec
-42/42 Test  #3: automatic-weather-wire ..........................   Passed    0.32 sec
+      Start 38: enhanced-decoder-contract
+      Start 32: audio-ptt-sequencing
+ 1/45 Test #32: audio-ptt-sequencing ............................   Passed   83.99 sec
+      Start 31: tci-network-audio-contract
+ 2/45 Test #31: tci-network-audio-contract ......................   Passed   81.74 sec
+      Start 45: recorded-modem-parity
+ 3/45 Test #38: enhanced-decoder-contract .......................   Passed  183.75 sec
+      Start 35: realtime-recorded-audio
+ 4/45 Test #35: realtime-recorded-audio .........................   Passed   18.94 sec
+      Start 36: audio-message-theme-contract
+ 5/45 Test #36: audio-message-theme-contract ....................   Passed   15.66 sec
+      Start  9: aether-compatible-playback-emulator
+ 6/45 Test #45: recorded-modem-parity ...........................   Passed   59.57 sec
+      Start 44: upstream-encoder-parity
+ 7/45 Test #44: upstream-encoder-parity .........................   Passed    7.66 sec
+      Start 18: upstream-reporting-contract
+ 8/45 Test  #9: aether-compatible-playback-emulator .............   Passed   15.53 sec
+      Start 39: improved-dictionary-length-contract
+ 9/45 Test #39: improved-dictionary-length-contract .............   Passed    5.52 sec
+      Start  8: live-tx-tune-gain
+10/45 Test #18: upstream-reporting-contract .....................   Passed    6.68 sec
+      Start 33: rig-cat-ptt-contract
+11/45 Test #33: rig-cat-ptt-contract ............................   Passed    3.99 sec
+      Start 30: upstream-commander-contract
+12/45 Test  #8: live-tx-tune-gain ...............................   Passed    6.40 sec
+      Start 13: repeated-fault-and-connection-recovery
+13/45 Test #30: upstream-commander-contract .....................   Passed    4.13 sec
+      Start 12: messaging-soak-contract
+14/45 Test #13: repeated-fault-and-connection-recovery ..........   Passed    4.10 sec
+      Start 17: upstream-api-contract
+15/45 Test #12: messaging-soak-contract .........................   Passed    3.51 sec
+      Start 41: upstream-receive-log-directed-format
+16/45 Test #17: upstream-api-contract ...........................   Passed    2.31 sec
+      Start 23: upstream-relay-stored-query
+17/45 Test #41: upstream-receive-log-directed-format ............   Passed    2.13 sec
+      Start 16: upstream-import-and-band-hopping
+18/45 Test #23: upstream-relay-stored-query .....................   Passed    1.61 sec
+      Start 15: controls-settings-shortcuts-audio-permissions
+19/45 Test #16: upstream-import-and-band-hopping ................   Passed    1.80 sec
+      Start 14: receive-channel-address-live-text
+20/45 Test #15: controls-settings-shortcuts-audio-permissions ...   Passed    1.76 sec
+      Start 20: upstream-dynamic-settings
+21/45 Test #14: receive-channel-address-live-text ...............   Passed    1.57 sec
+      Start 29: upstream-inbox-parity
+22/45 Test #20: upstream-dynamic-settings .......................   Passed    1.58 sec
+      Start 40: upstream-receive-log-frame-format
+23/45 Test #40: upstream-receive-log-frame-format ...............   Passed    0.22 sec
+      Start 42: upstream-receive-log-gates-recovery
+24/45 Test #42: upstream-receive-log-gates-recovery .............   Passed    0.17 sec
+      Start 21: upstream-cq-macros
+25/45 Test #21: upstream-cq-macros ..............................   Passed    0.08 sec
+      Start 24: upstream-relay-command-aliases
+26/45 Test #24: upstream-relay-command-aliases ..................   Passed    0.08 sec
+      Start 43: improved-dictionary-wire-contract
+27/45 Test #43: improved-dictionary-wire-contract ...............   Passed    0.53 sec
+      Start  7: offline-online-features
+28/45 Test #29: upstream-inbox-parity ...........................   Passed    1.49 sec
+      Start 25: upstream-query-callsign-identity
+29/45 Test #25: upstream-query-callsign-identity ................   Passed    0.09 sec
+      Start  6: automatic-weather-wire
+30/45 Test  #7: offline-online-features .........................   Passed    0.67 sec
+      Start 27: upstream-heartbeat-open-buffer
+31/45 Test #27: upstream-heartbeat-open-buffer ..................   Passed    0.10 sec
+      Start 11: tci-tx-burst-pcm-continuity
+32/45 Test #11: tci-tx-burst-pcm-continuity .....................   Passed    0.07 sec
+      Start 28: upstream-tx-queue-order
+33/45 Test #28: upstream-tx-queue-order .........................   Passed    0.08 sec
+      Start 26: upstream-inbox-selection
+34/45 Test #26: upstream-inbox-selection ........................   Passed    0.08 sec
+      Start 22: upstream-transmitted-log
+35/45 Test #22: upstream-transmitted-log ........................   Passed    0.08 sec
+      Start  5: automatic-weather-gates
+36/45 Test  #5: automatic-weather-gates .........................   Passed    0.69 sec
+      Start 19: messaging-workflows
+37/45 Test  #6: automatic-weather-wire ..........................   Passed    1.82 sec
+      Start  4: automatic-weather-query
+38/45 Test  #4: automatic-weather-query .........................   Passed    0.08 sec
+      Start 34: station-contract
+39/45 Test #34: station-contract ................................   Passed    0.02 sec
+      Start 10: tci-write-priority-cancellation
+40/45 Test #10: tci-write-priority-cancellation .................   Passed    0.01 sec
+      Start 37: decoder-finite-confidence-contract
+41/45 Test #37: decoder-finite-confidence-contract ..............   Passed    0.01 sec
+      Start  1: upstream-activity-aging
+42/45 Test  #1: upstream-activity-aging .........................   Passed    0.08 sec
+      Start  2: upstream-activity-inbox
+43/45 Test  #2: upstream-activity-inbox .........................   Passed    0.08 sec
+      Start  3: upstream-activity-sorting
+44/45 Test  #3: upstream-activity-sorting .......................   Passed    0.08 sec
+45/45 Test #19: messaging-workflows .............................   Passed    2.17 sec
 
-100% tests passed out of 42
+100% tests passed out of 45
 
-Total Test time (real) = 254.12 sec
+Total Test time (real) = 262.20 sec

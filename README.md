@@ -4,13 +4,13 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.8)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.9)
 
 ## Current update
 
-BETA 1.8 adds opt-in automatic WX?/WIND? replies through AUTO, live RX, TX-ready, confirmation and watchdog gates. Forecast requests run asynchronously; stale and replayed requests cannot trigger replies. The option defaults off in File → Weather Bulletin. [Query syntax, gates and offline tests](docs/js8call-pro/WEATHER-REPLIES.md).
+BETA 1.9 corrects selected-row aging, unread-inbox retention/flags, five-minute CQ indicators, activity sorting and highlight matching against current upstream. Set the Band Activity auto-clear timer in Settings → Messaging or the table's right-click menu; zero disables it, and selected rows stay visible. Existing saved sort directions are retained through a one-time format migration. [Comparison and offline checks](docs/js8call-pro/BETA-1-PARITY-REVIEW-3.md).
 
-Help now includes Weather Help and the exact supplied [GhostNet version 1.5 PDF](docs/ghostnet_version_1.5.pdf), published in this repository before the app's reference link. Existing settings, preferred panel widths, GRAY/LIGHT/DARK controls and the tested 0.21.5 modem/TCI transport remain. CW ID stays inactive. [BETA 1.7 features](docs/js8call-pro/BETA-1.7.md).
+The previous gated weather replies, Help references, themes, profiles and update controls remain. Existing settings, panel widths and the tested 0.21.5 modem/TCI transport are preserved. CW ID remains inactive. Full application/platform/field parity is not claimed.
 
 ## Included
 

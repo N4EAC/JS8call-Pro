@@ -1,0 +1,11 @@
+Test project $WORKSPACE/pro/build-sanitize
+    Start 1: upstream-activity-aging
+1/3 Test #1: upstream-activity-aging ..........   Passed    1.60 sec
+    Start 2: upstream-activity-inbox
+2/3 Test #2: upstream-activity-inbox ..........   Passed    0.08 sec
+    Start 3: upstream-activity-sorting
+3/3 Test #3: upstream-activity-sorting ........   Passed    0.08 sec
+
+100% tests passed out of 3
+
+Total Test time (real) =   1.77 sec

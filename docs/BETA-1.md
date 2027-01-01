@@ -1,15 +1,13 @@
 # JS8call Pro BETA 1 — 0.21.5
 
-Current revision: **v0.21.5-beta.1.8**, optimized Release.
+Current revision: **v0.21.5-beta.1.9**, optimized Release.
 
-- Opt-in automatic WX?/WIND? replies using the existing AUTO, live RX, TX-ready, confirmation, whitelist/blacklist and watchdog gates. The checkbox is off by default in File → Weather Bulletin. Existing scheduled bulletins remain local drafts.
-- Async forecast fetching, duplicate/rate limits, stale-request cancellation and a two-minute request lifetime. Confirmation does not extend that lifetime; a valid message already started is not truncated by its request expiry. The transmitter rechecks generation/policy while waiting for a slot and during output.
-- Help → Weather Help documents syntax and behavior. Help → GhostNet Reference opens the exact supplied [GhostNet v1.5 PDF](ghostnet_version_1.5.pdf) in this repository. The PDF was published before the Help link and its bytes were verified.
+This revision fixes activity behavior against upstream's current HEAD, `a7ff1be0b389d287fdc56e2ea0d06962aa68127d`: selected-row aging, unread-inbox retention/pinning and flags, five-minute CQ expiry, complete call sort choices, source sort/tie rules, whole-word/callsign highlighting, low-confidence brackets and age text. New profiles use upstream's unlimited callsign-aging default; explicit saved values remain. Existing saved sort directions are preserved through a one-time format migration. [Detailed comparison](js8call-pro/BETA-1-PARITY-REVIEW-3.md).
 
-[Query syntax, details and limitations](js8call-pro/WEATHER-REPLIES.md).
+Set the Band Activity timer in **Settings → Messaging → Band Activity auto-clear (minutes, 0 = off)**, or right-click Band Activity → **Set Band Activity auto-clear timer…**. Selected rows stay visible. The timer hides inactive rows; it does not erase logs, chat or inbox data.
 
-**42/42 offline regressions passed in Release, Debug and ASan/UBSan**, plus four focused weather/messaging checks per configuration after the final approval-expiry fix. Native UI checks passed, including Help entries and saved panel sizing. Both query and reply packed-frame roundtrips cover all four speeds and a portable callsign. Forecasts are injected fixtures; no live weather or physical radio/audio/RF test was performed. [Validation](validation.json), [logs](js8call-pro/beta1-weather-review/).
+**45/45 offline regressions passed in Release, Debug and ASan/UBSan**, plus three final activity checks per configuration. Native tests cover selection aging, aged unread senders, mark-read/Clear behavior and unchanged preferred panel sizes. The portable app's code matches the tested optimized build and passes strict signature, identity, architecture and minimum-macOS checks. [Validation](validation.json), [logs](js8call-pro/beta1-activity-review/).
 
-The optimized portable app passes strict signature, identity, architecture and minimum-macOS checks, and its code matches the tested build. Installation preserved all five saved profile files byte-for-byte and left Pro closed. Existing panel widths, settings and inactive CW ID were retained. No other app was modified. The modem/TCI transport and four JS8 speeds remain unchanged. [Installation](installation.json).
+The local installation preserved all five saved profile files byte-for-byte and left Pro closed. Settings, panel widths and inactive CW ID were retained. No other app, physical audio device or radio was used/modified, and no RF transmission occurred. The modem and TCI source are unchanged. [Installation](installation.json).
 
-The previous [BETA 1.7 features](js8call-pro/BETA-1.7.md) remain. This distribution is macOS arm64, minimum macOS 27.3, ad-hoc signed without Developer ID/notarization. Other platforms and full field acceptance remain unverified.
+Previous weather replies, Help references, themes, profiles, reporting and update controls remain. This is macOS arm64, minimum macOS 27.3, ad-hoc signed without Developer ID/notarization. Full application/platform/field parity is not established; native wxWidgets/MULTI display choices and bounded history remain adaptations.

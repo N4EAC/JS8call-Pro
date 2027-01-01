@@ -13,7 +13,7 @@ struct MessagingSettings {
     bool autoReply=false,heartbeats=false,heartbeatAcks=false,cqEnabled=false;
     bool heartbeatNetworking=false,autoReplyOnStartup=false;
     bool relay=true,storeForward=true,confirmation=false,pauseDuringQso=true,heartbeatAnywhere=false,avoidAllcall=false,writeLogs=true;
-    int heartbeatMinutes=0,cqMinutes=0,watchdogMinutes=15,callsignAgingMinutes=60,activityAgingMinutes=2;
+    int heartbeatMinutes=0,cqMinutes=0,watchdogMinutes=15,callsignAgingMinutes=0,activityAgingMinutes=2;
     std::string heartbeatText,cqText="CQ CQ CQ <MYGRID4>",replyText="HW CPY?";
     std::vector<std::string> groups,allow,block,heartbeatBlock;
 };
