@@ -1,6 +1,7 @@
 #include <wx/display.h>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/Version.h"
+#include "core/WaterfallControls.h"
 #include "core/HelpReferences.h"
 #include "ui/MainFrame.h"
 #include "ui/SettingsDialog.h"
@@ -644,7 +645,7 @@ wxPanel* MainFrame::buildWaterfall(wxWindow* parent) {
     filterLabel->Bind(wxEVT_LEFT_UP,[this](wxMouseEvent&) { filter_->SetValue(!filter_->GetValue()); apply({Operation::SetFilter,filter_->GetValue()}); });
     filter_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& e) { apply({Operation::SetFilter, e.IsChecked()}); });
     row->Add(label(waterfallControls_, "Width (Hz)"), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(5));
-    filterWidth_ = new wxSpinCtrl(waterfallControls_, wxID_ANY, {}, wxDefaultPosition, FromDIP(wxSize(92, -1)), wxSP_ARROW_KEYS, 120, 5000, 120);
+    filterWidth_ = new wxSpinCtrl(waterfallControls_, wxID_ANY, {}, wxDefaultPosition, FromDIP(wxSize(92, -1)), wxSP_ARROW_KEYS, minimumFilterWidth(station_.state().speed), 5000, station_.state().filterWidthHz);
     row->Add(filterWidth_, 0, wxRIGHT, FromDIP(10));
     filterWidth_->Bind(wxEVT_SPINCTRL, [this](wxSpinEvent&) { apply({Operation::SetFilterWidth, filterWidth_->GetValue()}); });
     filterWidth_->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& e) { apply({Operation::SetFilterWidth, filterWidth_->GetValue()}, false); e.Skip(); });
@@ -1025,7 +1026,7 @@ void MainFrame::refreshState() {
     }
     const auto call = s.settings.callsign.empty() ? "Station not configured" : s.settings.callsign + " / " + s.settings.grid;
     identity_->SetLabel(wxString::FromUTF8(call));
-    offset_->SetValue(automaticTxOffset_.value_or(s.offsetHz)); filterWidth_->SetValue(s.filterWidthHz); drift_->SetValue(s.driftMs);
+    offset_->SetValue(automaticTxOffset_.value_or(s.offsetHz));filterWidth_->SetRange(minimumFilterWidth(s.speed),5000);filterWidth_->SetValue(s.filterWidthHz);filterWidth_->Enable(s.filterEnabled);drift_->SetValue(s.driftMs);
     filter_->SetValue(s.filterEnabled);
     waterfall_->setFilter(preferences_.filterFollow?automaticTxOffset_.value_or(s.offsetHz):preferences_.filterCenter,preferences_.filterOpacity);
     waterfall_->setSelection(automaticTxOffset_.value_or(s.offsetHz), s.filterEnabled, s.filterWidthHz);
@@ -1194,12 +1195,12 @@ void MainFrame::sortMenu(bool calls,wxWindow* anchor){
 void MainFrame::activityMenu(bool calls){
     const auto* table=calls?callTable_:bandTable_;const int row=table->GetSelectedRow();const auto& rows=calls?callRows_:bandRows_;
     if(row<0||row>=static_cast<int>(rows.size())){wxMenu menu;const int add=wxWindow::NewControlId();menu.Append(add,"Add New Station or Group...");menu.Bind(wxEVT_MENU,[this](wxCommandEvent&){addStation();},add);const int timer=wxWindow::NewControlId();menu.Append(timer,calls?"Set callsign aging timer...":"Set Band Activity auto-clear timer...");menu.Bind(wxEVT_MENU,[this,calls](wxCommandEvent&){activityAgingDialog(calls);},timer);const_cast<wxDataViewListCtrl*>(table)->PopupMenu(&menu);return;}const auto a=rows[row];wxMenu menu;
-    const auto item=[&](const char* caption,std::function<void()> fn,bool enabled=true){const int id=wxWindow::NewControlId();menu.Append(id,caption)->Enable(enabled);menu.Bind(wxEVT_MENU,[fn](wxCommandEvent&){fn();},id);};
+    const auto item=[&](const wxString& caption,std::function<void()> fn,bool enabled=true){const int id=wxWindow::NewControlId();menu.Append(id,caption)->Enable(enabled);menu.Bind(wxEVT_MENU,[fn](wxCommandEvent&){fn();},id);};
     if(validCallsign(a.from)||validGroupAddress(a.from)) {selectedCall_=a.from;configureEngine();refreshState();menu.AppendSubMenu(directedMenu(),"Directed to "+wxString::FromUTF8(selectedCall_));menu.AppendSeparator();}
     item("Reply",[this,a]{selectedCall_=a.from;draft(wxString::FromUTF8(a.from)+" ");configureEngine();refreshState();},validCallsign(a.from)||validGroupAddress(a.from));
     item("Add New Station or Group...",[this]{addStation();});
     item("Select audio offset",[this,a]{apply({Operation::SetOffset,a.offsetHz});},!validGroupAddress(a.from));
-    item("Filter around this signal",[this,a]{apply({Operation::SetOffset,a.offsetHz});apply({Operation::SetFilter,1});},!validGroupAddress(a.from));
+    if(station_.state().filterEnabled&&!validGroupAddress(a.from))item(wxString::Format("Center filter at %d Hz",a.offsetHz),[this,a]{centerReceiveFilter(a.offsetHz,false);});
     item("Use this station’s speed",[this,a]{apply({Operation::SetSpeed,static_cast<int>(a.speed)});},!validGroupAddress(a.from));
     item("Jump time drift to this signal",[this,a]{apply({Operation::SetDrift,-static_cast<int>(a.driftSeconds*1000)});},!validGroupAddress(a.from));
     item("Show messages for this station...",[this,a]{if(auto text=inboxDialog(this,engine_.messageStore(),station_.state().settings,preferences_.theme,a.from))draft(wxString::FromUTF8(*text));},!a.from.empty());
@@ -1266,7 +1267,7 @@ void MainFrame::handleApiRequest(const ApiRequest& request) {
             if(request.type=="RX.SET_FILTER"){
                 const auto center=request.params.contains("CENTER")?number("CENTER"):preferences_.filterCenter;
                 const auto width=request.params.contains("WIDTH")?number("WIDTH"):station_.state().filterWidthHz;
-                if((request.params.contains("CENTER")&&(center<120||center>4880))||width<120||width>5000){replyError("Filter center must be 120–4880 Hz and width 120–5000 Hz.");return;}
+                if((request.params.contains("CENTER")&&(center<120||center>4880))||width<minimumFilterWidth(station_.state().speed)||width>5000){replyError("Filter center must be 120–4880 Hz and width must fit the selected speed (minimum "+std::to_string(minimumFilterWidth(station_.state().speed))+" Hz; maximum 5000 Hz).");return;}
                 // Validate the whole update before applying either field. A filter center
                 // update never changes the transmit offset or a queued waveform.
                 if(request.params.contains("CENTER")){preferences_.filterCenter=static_cast<int>(center);preferences_.filterFollow=false;}
@@ -1481,9 +1482,9 @@ void MainFrame::loadSettings() {
     const std::pair<const char*, Operation> fields[] = {{"console/dialHz", Operation::SetDial}, {"console/offsetHz", Operation::SetOffset},
         {"console/speed", Operation::SetSpeed}, {"console/filterWidthHz", Operation::SetFilterWidth}};
     for (const auto& [key, op] : fields) {
-        wxLongLong_t value; if (config->Read(key, &value)) station_.dispatch({op, value});
+        wxLongLong_t value;if(config->Read(key,&value)){if(op==Operation::SetFilterWidth)value=std::clamp<wxLongLong_t>(value,minimumFilterWidth(station_.state().speed),5000);station_.dispatch({op,value});}
     }
-    station_.dispatch({Operation::SetFilter,config->ReadBool("console/filterEnabled",false)});
+    station_.dispatch({Operation::SetFilter,config->ReadBool("console/filterEnabled",true)});
     audio_.inputDevice = config->Read("audio/input","").ToStdString(wxConvUTF8);
     audio_.outputDevice = config->Read("audio/output","").ToStdString(wxConvUTF8);
     audio_.inputChannel = std::clamp(static_cast<int>(config->ReadLong("audio/inputChannel",0)),0,1);
@@ -1503,7 +1504,7 @@ void MainFrame::loadSettings() {
     const auto currentBand=bandForFrequency(station_.state().requestedDialHz);if(preferences_.txPowerMemory&&txLevels_.contains(currentBand))audio_.attenuationDb=txLevels_[currentBand];if(preferences_.tunePowerMemory&&tuneLevels_.contains(currentBand))audio_.tuneAttenuationDb=tuneLevels_[currentBand];
     for(int k=0;k<7;++k)preferences_.notificationFiles[k]=config->Read(wxString::Format("ui/notificationFile%d",k),"").ToStdString();
     preferences_.region=std::clamp(static_cast<int>(config->ReadLong("ui/region",0)),0,3);
-    preferences_.filterFollow=config->ReadBool("ui/filterFollow",true);preferences_.paletteData=config->Read("ui/paletteData","").ToStdString();
+    preferences_.filterFollow=config->ReadBool("ui/filterFollow",false);preferences_.paletteData=config->Read("ui/paletteData","").ToStdString();
     preferences_.flatten=config->ReadBool("ui/flatten",false);preferences_.decodeAttempts=config->ReadBool("ui/decodeAttempts",false);preferences_.enhancedDecoder=config->ReadBool("ui/enhancedDecoder",false);preferences_.waterfallPalette=config->Read("ui/waterfallPalette","").ToStdString();
     preferences_.eot=config->Read("ui/eot","♢").ToStdString();preferences_.mfi=config->Read("ui/mfi","……").ToStdString();
     preferences_.frequencies=config->Read("ui/frequencies","").ToStdString();
@@ -1928,7 +1929,7 @@ bool MainFrame::smokeCheck() {
     apiCommand18("STATION.SET_GROUPS");if(engine_.messagingStatus().settings.groups!=prefs18.groups)return fail(__LINE__);
     apiCommand18("RX.SET_FILTER","",{{"CENTER","1750"},{"WIDTH","360"}});apiCommand18("RX.SET_FILTER_ENABLED","true");snapshot18=apiState();
     if(snapshot18.filterCenterHz!=1750||snapshot18.station.filterWidthHz!=360||!snapshot18.station.filterEnabled||preferences_.filterFollow||station_.state().offsetHz!=savedStation18.offsetHz)return fail(__LINE__);
-    apiCommand18("RX.SET_FILTER","",{{"CENTER","2000"},{"WIDTH","100"}});if(preferences_.filterCenter!=1750||station_.state().filterWidthHz!=360)return fail(__LINE__);
+    apiCommand18("RX.SET_FILTER","",{{"CENTER","2000"},{"WIDTH",std::to_string(minimumFilterWidth(station_.state().speed)-1)}});if(preferences_.filterCenter!=1750||station_.state().filterWidthHz!=360)return fail(__LINE__);
     apiCommand18("RX.SET_FILTER","",{{"CENTER","bad"},{"WIDTH","480"}});if(preferences_.filterCenter!=1750||station_.state().filterWidthHz!=360)return fail(__LINE__);
     apiCommand18("RX.SET_FILTER_ENABLED","false");if(station_.state().filterEnabled)return fail(__LINE__);
     apiCommand18("MODE.SET_SPEED","",{{"SPEED","3"}});if(station_.state().speed!=Speed::Normal)return fail(__LINE__);
@@ -2075,6 +2076,35 @@ bool MainFrame::smokeCheck() {
         callActivity_=savedCalls;bandActivity_=savedBand;transcript_=savedTranscript;selectedCall_=savedSelected;callSelectedTimes_=savedTimes;station_.configure(savedStation);station_.dispatch({Operation::SetSpeed,int(savedSpeed)});station_.dispatch({Operation::SetOffset,savedOffset});engine_.configureMessaging(savedPrefs);configureEngine();renderActivities();renderTranscript();refreshState();
         if(bandWidth_!=savedBandWidth||callsWidth_!=savedCallWidth||receiveShare_!=savedShare||callsWidthLocked_!=savedLock)return fail(__LINE__);
     }
+    {
+        const auto saved=station_.state();const auto savedUi=preferences_;const auto savedMessaging=engine_.messagingStatus().settings;
+        const int savedBandWidth=bandWidth_,savedCallWidth=callsWidth_,savedShare=receiveShare_;const bool savedLock=callsWidthLocked_;
+        apply({Operation::SetOffset,1735},false);
+        const auto scroll=[&](int rotation,bool fine=false,bool horizontal=false){wxMouseEvent event(wxEVT_MOUSEWHEEL);event.m_wheelRotation=rotation;event.m_wheelAxis=horizontal?wxMOUSE_WHEEL_HORIZONTAL:wxMOUSE_WHEEL_VERTICAL;event.SetControlDown(fine);waterfall_->GetEventHandler()->ProcessEvent(event);};
+        scroll(-120);if(station_.state().offsetHz!=1720)return fail(__LINE__);scroll(480);if(station_.state().offsetHz!=1730)return fail(__LINE__);scroll(120,true);if(station_.state().offsetHz!=1731)return fail(__LINE__);scroll(0);scroll(120,false,true);if(station_.state().offsetHz!=1731)return fail(__LINE__);
+#ifdef __WXMAC__
+        wxMouseEvent commandWheel(wxEVT_MOUSEWHEEL);commandWheel.m_wheelRotation=-120;commandWheel.SetRawControlDown(true);waterfall_->GetEventHandler()->ProcessEvent(commandWheel);if(station_.state().offsetHz!=1730)return fail(__LINE__);
+#endif
+        const int x=waterfall_->GetClientSize().x*2/3;const wxPoint press(FromDIP(85),FromDIP(35)),release(x,FromDIP(35));const int before=station_.state().offsetHz,expected=waterfall_->frequencyAt(x);
+        wxMouseEvent down(wxEVT_LEFT_DOWN);down.SetPosition(press);waterfall_->GetEventHandler()->ProcessEvent(down);if(station_.state().offsetHz!=before)return fail(__LINE__);
+        wxMouseEvent move(wxEVT_MOTION);move.SetPosition(release);move.SetLeftDown(true);waterfall_->GetEventHandler()->ProcessEvent(move);if(station_.state().offsetHz!=before||!waterfall_->GetToolTip()->GetTip().Contains(wxString::Format("%d",expected)))return fail(__LINE__);
+        wxMouseEvent up(wxEVT_LEFT_UP);up.SetPosition(release);waterfall_->GetEventHandler()->ProcessEvent(up);if(station_.state().offsetHz!=expected||waterfall_->HasCapture()||station_.state().requestedDialHz!=saved.requestedDialHz)return fail(__LINE__);
+        apply({Operation::SetSpeed,int(Speed::Slow)},false);apply({Operation::SetFilter,0},false);if(filterWidth_->IsEnabled()||filterWidth_->GetMin()!=45)return fail(__LINE__);
+        std::unique_ptr<wxMenu> popup(waterfallPopupMenu(1900));wxMenu* widths=nullptr;for(auto* item:popup->GetMenuItems())if(item->GetItemLabelText()=="Set Filter Width to...")widths=item->GetSubMenu();if(!widths||widths->GetMenuItemCount()!=9)return fail(__LINE__);
+        bool narrowed=false;for(auto* item:widths->GetMenuItems())if(item->GetItemLabelText()=="50 Hz"){wxCommandEvent command(wxEVT_MENU,item->GetId());widths->ProcessEvent(command);narrowed=true;break;}
+        if(!narrowed||station_.state().filterWidthHz!=50||!station_.state().filterEnabled||!filterWidth_->IsEnabled()||station_.state().offsetHz!=expected)return fail(__LINE__);
+        centerReceiveFilter(1800,false);if(station_.state().offsetHz!=expected||preferences_.filterCenter!=1800||preferences_.filterFollow||!station_.state().filterEnabled)return fail(__LINE__);
+        apply({Operation::SetSpeed,int(Speed::Turbo)},false);if(station_.state().filterWidthHz!=224||filterWidth_->GetMin()!=224)return fail(__LINE__);
+        popup.reset(waterfallPopupMenu(1900));bool centered=false,disabled=false;for(auto* item:popup->GetMenuItems()){
+            if(item->GetSubMenu()&&item->GetItemLabelText()=="Set Filter Width to..."){if(item->GetSubMenu()->GetMenuItemCount()!=6)return fail(__LINE__);for(auto* width:item->GetSubMenu()->GetMenuItems())if(width->GetItemLabelText()=="50 Hz")return fail(__LINE__);}
+            if(item->GetItemLabelText()=="Set Filter Center to 1900 Hz"){wxCommandEvent command(wxEVT_MENU,item->GetId());popup->ProcessEvent(command);centered=true;}
+        }
+        if(!centered||preferences_.filterCenter!=1900||preferences_.filterFollow||station_.state().offsetHz!=expected||!station_.state().filterEnabled||apiState().filterCenterHz!=1900)return fail(__LINE__);
+        for(auto* item:popup->GetMenuItems())if(item->GetItemLabelText()=="Disable Filter"){wxCommandEvent command(wxEVT_MENU,item->GetId());popup->ProcessEvent(command);disabled=true;break;}
+        if(!disabled||station_.state().filterEnabled||filterWidth_->IsEnabled()||station_.state().offsetHz!=expected)return fail(__LINE__);
+        preferences_=savedUi;station_.dispatch({Operation::SetSpeed,int(saved.speed)});station_.dispatch({Operation::SetFilterWidth,saved.filterWidthHz});station_.dispatch({Operation::SetFilter,saved.filterEnabled});station_.dispatch({Operation::SetOffset,saved.offsetHz});engine_.configureMessaging(savedMessaging);configureEngine();refreshState();
+        if(bandWidth_!=savedBandWidth||callsWidth_!=savedCallWidth||receiveShare_!=savedShare||callsWidthLocked_!=savedLock)return fail(__LINE__);
+    }
     return activities_->IsSplit()&&chatCalls_->IsSplit()&&chatText_->IsSplit() && !engine_.status().monitoring && !engine_.status().armed && !station_.dispatch({Operation::Send}).ok;
 }
 void MainFrame::keyboardCommand(int id){auto* item=GetMenuBar()->FindItem(id);if(!item||!item->IsEnabled())return;wxCommandEvent event(wxEVT_MENU,id);if(item->IsCheckable()){const bool value=!item->IsChecked();item->Check(value);event.SetInt(value);}GetEventHandler()->ProcessEvent(event);}
@@ -2199,6 +2229,25 @@ void MainFrame::receiveMenu(){wxMenu menu;const int copy=wxWindow::NewControlId(
 
 void MainFrame::cqMenu(wxWindow* anchor){wxMenu menu;const auto settings=engine_.messagingStatus().settings;for(const int minutes:{0,1,5,10,15,30,60}){const int id=wxWindow::NewControlId();menu.AppendRadioItem(id,minutes?wxString::Format("Every %d minute%s",minutes,minutes==1?"":"s"):"On demand")->Check(settings.cqMinutes==minutes);menu.Bind(wxEVT_MENU,[this,minutes](wxCommandEvent&){auto prefs=engine_.messagingStatus().settings;prefs.cqMinutes=minutes;if(!minutes)prefs.cqEnabled=false;engine_.configureMessaging(prefs);updateEngineStatus();if(!smokeTest_)saveSettings();},id);}const int custom=wxWindow::NewControlId(),toggle=wxWindow::NewControlId(),send=wxWindow::NewControlId();menu.Append(custom,"Custom interval...");menu.AppendCheckItem(toggle,"Repeat CQ")->Check(settings.cqEnabled);menu.Enable(toggle,settings.cqMinutes>0);menu.Append(send,"Send CQ now");menu.Bind(wxEVT_MENU,[this](wxCommandEvent&){const auto minutes=wxGetNumberFromUser("CQ repeat interval","Minutes","Repeat CQ",engine_.messagingStatus().settings.cqMinutes,1,1440,this);if(minutes<1)return;auto prefs=engine_.messagingStatus().settings;prefs.cqMinutes=minutes;engine_.configureMessaging(prefs);updateEngineStatus();if(!smokeTest_)saveSettings();},custom);menu.Bind(wxEVT_MENU,[this](wxCommandEvent& e){apply({Operation::RepeatCq,e.IsChecked()});},toggle);menu.Bind(wxEVT_MENU,[this](wxCommandEvent&){sendCqNow();},send);anchor->PopupMenu(&menu);}
 
-void MainFrame::waterfallMenu(int hz){wxMenu menu;const auto item=[&](const wxString& title,std::function<void()> action){const int id=wxWindow::NewControlId();menu.Append(id,title);menu.Bind(wxEVT_MENU,[action](wxCommandEvent&){action();},id);};item(wxString::Format("Set Audio Offset to %d Hz",hz),[this,hz]{apply({Operation::SetOffset,hz});});item(wxString::Format("Set Filter Center to %d Hz",hz),[this,hz]{preferences_.filterCenter=std::clamp(hz,120,4880);preferences_.filterFollow=false;apply({Operation::SetFilter,1});configureEngine();refreshState();if(!smokeTest_)saveSettings();});item("Sync Filter to Selected Offset",[this]{preferences_.filterCenter=std::clamp(station_.state().offsetHz,120,4880);preferences_.filterFollow=false;configureEngine();refreshState();if(!smokeTest_)saveSettings();});item("Center Display Here",[this,hz]{const int width=preferences_.waterfallEnd-preferences_.waterfallStart;preferences_.waterfallStart=std::clamp(hz-width/2,0,5000-width);preferences_.waterfallEnd=preferences_.waterfallStart+width;preferences_.binsPerPixel=0;waterfall_->setDisplay(preferences_);if(!smokeTest_)saveSettings();});menu.AppendSeparator();item("Clear Spectrum / Waterfall History",[this]{waterfall_->clearData();});item("Display Settings...",[this]{waterfallSettings();});item("Adjust Palette...",[this]{paletteSettings();});waterfall_->PopupMenu(&menu);}
+void MainFrame::centerReceiveFilter(int hz,bool enable){
+    engine_.noteUserActivity();preferences_.filterCenter=std::clamp(hz,120,4880);preferences_.filterFollow=false;
+    if(enable)station_.dispatch({Operation::SetFilter,1});
+    configureEngine();refreshState();if(!smokeTest_)saveSettings();
+}
+wxMenu* MainFrame::waterfallPopupMenu(int hz){
+    auto* menu=new wxMenu;
+    const auto item=[&](const wxString& title,std::function<void()> action){const int id=wxWindow::NewControlId();menu->Append(id,title);menu->Bind(wxEVT_MENU,[action](wxCommandEvent&){action();},id);};
+    item(wxString::Format("Set Audio Offset to %d Hz",hz),[this,hz]{apply({Operation::SetOffset,hz});});
+    menu->AppendSeparator();
+    if(station_.state().filterEnabled)item("Disable Filter",[this]{apply({Operation::SetFilter,0});});
+    item(wxString::Format("Set Filter Center to %d Hz",hz),[this,hz]{centerReceiveFilter(hz);});
+    auto* widths=new wxMenu;
+    for(const int width:filterWidthPresets(station_.state().speed)){const int id=wxWindow::NewControlId();widths->Append(id,wxString::Format("%d Hz",width));widths->Bind(wxEVT_MENU,[this,width](wxCommandEvent&){station_.dispatch({Operation::SetFilterWidth,width});apply({Operation::SetFilter,1});if(!smokeTest_)saveSettings();},id);}
+    menu->AppendSubMenu(widths,"Set Filter Width to...");
+    item("Sync Filter to Selected Offset",[this]{centerReceiveFilter(station_.state().offsetHz);});
+    item("Center Display Here",[this,hz]{const int width=preferences_.waterfallEnd-preferences_.waterfallStart;preferences_.waterfallStart=std::clamp(hz-width/2,0,5000-width);preferences_.waterfallEnd=preferences_.waterfallStart+width;preferences_.binsPerPixel=0;waterfall_->setDisplay(preferences_);if(!smokeTest_)saveSettings();});
+    menu->AppendSeparator();item("Clear Spectrum / Waterfall History",[this]{waterfall_->clearData();});item("Display Settings...",[this]{waterfallSettings();});item("Adjust Palette...",[this]{paletteSettings();});return menu;
+}
+void MainFrame::waterfallMenu(int hz){std::unique_ptr<wxMenu> menu(waterfallPopupMenu(hz));waterfall_->PopupMenu(menu.get());}
 
 }

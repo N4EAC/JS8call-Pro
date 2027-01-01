@@ -1,3 +1,7 @@
+# BETA 1.14 — waterfall and receive filters
+
+Waterfall wheel tunes on the 10-Hz grid; Control/Command wheel tunes 1 Hz. Press/drag/release selects the release position. Right-click for mode-valid filter-width presets and filter enable/center controls. Activity filter centering leaves the transmit offset unchanged. Minimum widths are Normal 70, Fast 112, Turbo 224 and Slow 45 Hz. [Defaults, source evidence and validation](BETA-1.14-WATERFALL-CONTROLS.md).
+
 # BETA 1.13 — logbook metadata and manual stations
 
 Call Activity resolves exact full-callsign logbook details in newest insertion order, field by field, and refreshes after log edits. Grid shows four characters; hover for the full locator, or hover the worked marker for Last Logged. Add Station now uses upstream unset/zero defaults rather than copying local radio telemetry; its zero signal values and now age are placeholders. [Parity details and earlier-review correction](BETA-1.13-CALL-METADATA.md).

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/Waterfall.h"
+#include "core/WaterfallControls.h"
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 #include <wx/dcmemory.h>
+#include <wx/tooltip.h>
 #include <algorithm>
 #include <wx/image.h>
 #include <cmath>
@@ -14,14 +16,17 @@ Waterfall::Waterfall(wxWindow* parent, std::function<void(int)> selectOffset)
     : wxPanel(parent, wxID_ANY,wxDefaultPosition,wxDefaultSize,wxWANTS_CHARS), selectOffset_(std::move(selectOffset)) {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
     SetMinSize(FromDIP(wxSize(400, 140)));
-    SetToolTip("Click to select the audio offset. Spectrum and waterfall use the selected audio input or recorded WAV.");
+    const wxString help="Click/release to select an audio offset. Wheel: 10 Hz; Ctrl/Cmd+wheel: 1 Hz. F11/F12: −/+1 Hz when focused.";
+    SetToolTip(help);SetCursor(wxCursor(wxCURSOR_CROSS));
     Bind(wxEVT_PAINT, &Waterfall::paint, this);
     Bind(wxEVT_SIZE, [this](wxSizeEvent& e) { invalidateCanvas();Refresh(false); e.Skip(); });
-    Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) {
-        SetFocus();
-        const int left = FromDIP(52), width = GetClientSize().x - left - FromDIP(14);
-        if (width > 0) selectOffset_(std::clamp(startHz_ + (e.GetX() - left) * (visibleEnd()-startHz_) / width, startHz_, visibleEnd()));
-    });
+    const auto beginSelection=[this](wxMouseEvent&){SetFocus();selectingOffset_=true;if(!HasCapture())CaptureMouse();};
+    Bind(wxEVT_LEFT_DOWN,beginSelection);Bind(wxEVT_LEFT_DCLICK,beginSelection);
+    Bind(wxEVT_LEFT_UP,[this](wxMouseEvent& e){if(!selectingOffset_){e.Skip();return;}selectingOffset_=false;if(HasCapture())ReleaseMouse();if(GetClientSize().x>FromDIP(66))selectOffset_(frequencyAt(e.GetX()));});
+    Bind(wxEVT_MOUSE_CAPTURE_LOST,[this](wxMouseCaptureLostEvent&){selectingOffset_=false;});
+    Bind(wxEVT_MOUSEWHEEL,[this](wxMouseEvent& e){if(e.GetWheelAxis()!=wxMOUSE_WHEEL_VERTICAL||!e.GetWheelRotation()){e.Skip();return;}selectOffset_(waterfallWheelOffset(offset_,e.GetWheelRotation(),e.CmdDown()||e.RawControlDown()));});
+    Bind(wxEVT_MOTION,[this](wxMouseEvent& e){const auto tip=wxString::Format("%d Hz",frequencyAt(e.GetX()));if(!GetToolTip()||GetToolTip()->GetTip()!=tip)SetToolTip(tip);e.Skip();});
+    Bind(wxEVT_LEAVE_WINDOW,[this,help](wxMouseEvent& e){SetToolTip(help);e.Skip();});
     loadPalette({});
 }
 void Waterfall::setDisplay(const UiPreferences& p){startHz_=std::clamp(p.waterfallStart,0,4900);endHz_=std::clamp(p.waterfallEnd,startHz_+100,5000);average_=std::clamp(p.waterfallAverage,1,50);spectrumPercent_=std::clamp(p.spectrumPercent,10,80);gainDb_=p.waterfallGain;zero_=p.waterfallZero;lineGain_=p.spectrumGain;lineZero_=p.spectrumZero;lineMode_=p.spectrumMode;smoothing_=std::clamp(p.spectrumSmoothing,1,7);bpp_=std::clamp(p.binsPerPixel,0,1000);if(flatten_.live()!=p.flatten){flatten_(p.flatten);clearData();}invalidateCanvas();colourGain_=std::pow(10.,gainDb_/50.);Refresh(false);}

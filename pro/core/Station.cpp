@@ -10,6 +10,7 @@ const Mode& mode(Speed speed) {
     for (const auto& entry : modes) if (entry.speed == speed) return entry;
     throw std::invalid_argument("Unsupported JS8 speed");
 }
+int minimumFilterWidth(Speed speed){const auto& selected=mode(speed);return selected.bandwidthHz+2*selected.receiveThresholdHz;}
 
 Result OfflineEngine::execute(const Command&) {
     return {false, "Radio engine is not connected in this build."};
@@ -73,12 +74,12 @@ Result Station::dispatch(const Command& command) {
     case Operation::SetSpeed: {
         const auto found = std::find_if(modes.begin(), modes.end(), [&](const Mode& m) { return static_cast<int>(m.speed) == command.number; });
         if (found == modes.end()) return {false, "Unsupported JS8 speed."};
-        state_.speed = found->speed; break;
+        state_.speed = found->speed;state_.filterWidthHz=std::max(state_.filterWidthHz,minimumFilterWidth(state_.speed));break;
     }
     case Operation::SetDraft: state_.draft = command.text; break;
     case Operation::SetFilter: state_.filterEnabled = command.number != 0; break;
     case Operation::SetFilterWidth:
-        if (!inRange(120, 5000)) return {false, "Filter width must be between 120 and 5000 Hz."};
+        if (!inRange(minimumFilterWidth(state_.speed), 5000)) return {false, "Filter width must fit the selected JS8 speed (minimum "+std::to_string(minimumFilterWidth(state_.speed))+" Hz; maximum 5000 Hz)."};
         state_.filterWidthHz = static_cast<int>(command.number); break;
     case Operation::Halt:
         // Always reach the adapter, including when it reports itself unavailable.

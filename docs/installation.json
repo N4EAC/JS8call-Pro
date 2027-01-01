@@ -3,18 +3,15 @@
   "version": "0.21.5",
   "previousVersion": "0.21.5",
   "release": "BETA 1",
-  "revision": "v0.21.5-beta.1.13",
+  "revision": "v0.21.5-beta.1.14",
   "configuration": "Release",
   "installed": "/Applications/JS8call Pro.app",
-  "executableSha256": "2f39a132d6eea5d8789747568c4380f84ed41450dea70f9c8c6505331a68d900",
+  "executableSha256": "4c2907907dcd6f7114fb2a1f80154b0765c75e784bc163a072733d48915be8cb",
   "strictSignatureVerified": true,
   "settingsHashesUnchanged": true,
   "allProfileHashesUnchanged": true,
   "launched": false,
   "radioConnected": false,
   "transmitted": false,
-  "cwIdEnabled": false,
-  "savedProfileFilesPreserved": 5,
-  "panelPreferencesPreserved": true,
-  "proLeftClosedByInstaller": true
+  "cwIdEnabled": false
 }

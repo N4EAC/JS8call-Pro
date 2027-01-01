@@ -103,6 +103,8 @@ private:
     void waterfallSettings();
     bool paletteSettings();
     void waterfallMenu(int);
+    wxMenu* waterfallPopupMenu(int);
+    void centerReceiveFilter(int hz,bool enable=true);
     void qsy();
     void configurations();
     void compose(const wxString&,bool complete=true,bool replace=false);

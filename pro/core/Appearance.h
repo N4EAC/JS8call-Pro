@@ -26,7 +26,7 @@ struct UiPreferences {
     bool bandReverse=false,callReverse=false;
     int waterfallStart=350,waterfallEnd=2600,waterfallAverage=1,spectrumPercent=36,waterfallGain=0;
     int waterfallZero=0,spectrumGain=0,spectrumZero=0,spectrumMode=0,spectrumSmoothing=1,waterfallFps=10,binsPerPixel=0,qsyCenter=1500;
-    int filterCenter=1500,filterOpacity=0;bool filterFollow=true;
+    int filterCenter=1500,filterOpacity=50;bool filterFollow=false;
     std::string paletteData;
     bool flatten=false,decodeAttempts=false,enhancedDecoder=false;
     int autoSyncStopAfter=1;

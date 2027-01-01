@@ -1,23 +1,23 @@
 {
-  "revision": "v0.21.5-beta.1.13",
-  "baseline": "v0.21.5-beta.1.12",
+  "revision": "v0.21.5-beta.1.14",
+  "baseline": "v0.21.5-beta.1.13",
   "version": "0.21.5",
   "upstreamReference": "a7ff1be0b389d287fdc56e2ea0d06962aa68127d",
   "configurations": {
     "release": {
-      "passed": 48,
+      "passed": 50,
       "failed": 0,
-      "seconds": 80.48
+      "seconds": 80.62
     },
     "debug": {
-      "passed": 48,
+      "passed": 50,
       "failed": 0,
-      "seconds": 80.13
+      "seconds": 83.14
     },
     "sanitizer": {
-      "passed": 48,
+      "passed": 50,
       "failed": 0,
-      "seconds": 253.45
+      "seconds": 248.15
     }
   },
   "nativeUi": {
@@ -26,9 +26,9 @@
     "sanitizer": "DARK PASS"
   },
   "sourceSha256": {
-    "pro/CMakeLists.txt": "d2dc88d2378eb6b4621a10137ade6cb5d1c0bea98ae51f27850e9560e5d51e77",
+    "pro/CMakeLists.txt": "ae6054309b4d7483a6ec6f0aaba1443411463f944ec9c368e8ac7e320d1fedb6",
     "pro/.DS_Store": "8c6a30b93af1425e93ea37bdde2474f7989bb408b9210b1dd9e45795cbd4e4f8",
-    "pro/README.md": "b89e0191ccf576dce64e82a2e791867977465d5f261a21237c4c6e71387b2e6e",
+    "pro/README.md": "0b1331a3f18206c3ebfb99ec4d807ef3d7bd4c869243fde6a779098718332edc",
     "pro/.gitignore": "21a5fcfef76f67d88bb9ad647f52e2d4fd901709078d884f3063270c790756a4",
     "pro/packaging/macos_bundle.py": "8a4e54963a5d0bca119a9ae8ff18c9bd95ab0eba808b3bc32c5de1ade654b4ef",
     "pro/ui/OnlineTools.h": "f88aa19bd41cdba7756deefd52da741ee36741d05c9793660d41dca845bb661a",
@@ -42,10 +42,10 @@
     "pro/ui/SlotProgress.cpp": "46a32f3f56eeede90832c2ad0352ddf2052adfe880e5f0b56fbefda895ca14a5",
     "pro/ui/MessagingDialogs.cpp": "bc9444a99d8687414b7c14c63048064ec80f4a272c633ad2859af4e0d4c1f8e0",
     "pro/ui/ConsoleButton.cpp": "c26550a650f420ae2d629f11cfa80a874f1986d3b40b33c978ca2d57d86848b7",
-    "pro/ui/Waterfall.cpp": "f02e25433f0d23194a75db9895f551ce394e250bceb40b6deebea604b4e88522",
-    "pro/ui/MainFrame.cpp": "de1582f63bd59d8d00f73ead491de3398c46bbff82e1d691a2358e06c70eb9b3",
+    "pro/ui/Waterfall.cpp": "7155bfa4d665ed4550c3139fc20065ad2d9f0acd295cd5ce1e1eabbb19228cfe",
+    "pro/ui/MainFrame.cpp": "5a426826b1ddd9bd1123178e3c55af4662a9baed1d9b06affeb05b486bcb4e2b",
     "pro/ui/SettingsDialog.cpp": "02755ba48ce898267a9d25ea3e88d88ae450da191db96045e9242c91948d863f",
-    "pro/ui/Waterfall.h": "44edf93fb3fcb08f581474ac856d52ed6a6c0455412968d6c4c58edae1004194",
+    "pro/ui/Waterfall.h": "2f7fbd9bc396739aca482d20d9c0db6e861ef096a98245769d20b47b457744e1",
     "pro/ui/BrandingMac.mm": "3452455d0a74725758832f2fbab22f6d740de26243bd575e31db159cb350f5ef",
     "pro/ui/ConsoleButton.h": "f3216fde25b2dab86aedb2916ae0fbd4faebdcec1c8854f7d6993ced8f905d66",
     "pro/ui/Branding.h": "693b9e28a93d581e8ce67f9f678fcf844e09bc72184622e2db6dc4c79c78e860",
@@ -56,7 +56,7 @@
     "pro/ui/InputGainKnob.h": "8ca65b35c815625be49323d68d7ad21cd4d0cc2d976ab6d1d48836cdd48ea768",
     "pro/ui/ConsoleReadout.cpp": "bafb99702a2b1f064e2a0f8fcf3fe3a1e3082714cf3a42008871e80f4b0fc319",
     "pro/ui/ConsoleFonts.cpp": "36b22bb6a020a08cce70d25aea81bf1c4bc53530b1e6bb1d8968350729ccfc6e",
-    "pro/ui/MainFrame.h": "f3425a759b36416757644e5c884c8d37d163cfcd64d8357fccb4770fa3155f66",
+    "pro/ui/MainFrame.h": "ed17e6f377f9b5ab64194da9d3ccfcead0c709086d959a6e131750797a61365d",
     "pro/ui/AnalogVuMeter.h": "253a85fd67503ff1aacc29e3a2df69a08918e79f3bc19843cc6e7d4201ffd8e9",
     "pro/ui/AnalogVuMeter.cpp": "e910ee49c444f52321b690c0e444561088aa6c868c5eff02ced2a19f460095ef",
     "pro/ui/SettingsDialog.h": "bd4c29c0ff61c3ad660e265489001f3a58794123660fa5232abdb88c6ea61009",
@@ -75,18 +75,19 @@
     "pro/core/Frequency.h": "d65d3a6f082ffbaf3f9a11aed2c19386e3f95e0ab9de2c5180b666b669f6148a",
     "pro/core/Profiles.h": "34d3fadd804a53ce05ae24f5c197a49c04f21c21f60564ed919260e186d3bef5",
     "pro/core/Appearance.cpp": "bd457286430e4709ef966231cf2743d7832e5b530ad160b1b5bd6b0be62e53ca",
-    "pro/core/Station.cpp": "131c697833d4d101e528253525e74104fa41c8a00df1fa6c10d3896630e5af8c",
+    "pro/core/Station.cpp": "e53fc01a8c2498af11e7589524e2e03e726b9b92e29ed78bf5007434f6ae9b54",
+    "pro/core/WaterfallControls.h": "53e1316bfd3e1c400e4fbdac42beb9474826402f3de662b5e19e9702d59b8163",
     "pro/core/Version.h.in": "cc447fe6d8e95adfd1b70615b1bb7664abf2cd76ffda6fde60a7dd948c0bb0f7",
     "pro/core/Profiles.cpp": "1c72ce397c8a1ccb584f089401eceebc4d9cd26706c8c722fd75a45f93c3074c",
     "pro/core/PanelLayout.h": "053a9c9660d3fc6df104833f3044bf5e93c0d5de515d7a25b4c35af42bcb838d",
     "pro/core/Frequency.cpp": "f9a2b9d62ba7fd45ea38ccbabead83f05fa69e428916263da4dddd899c9ae16e",
     "pro/core/UserProfiles.h": "1153c9bb3705717c27c44889402f06e43dc7765de42dba8d896ae17534425353",
     "pro/core/DynamicStation.h": "d5a512bc4299f30a5c750a0be59a1ae1898da9155f486043cdfa484f7aa5f55c",
-    "pro/core/Station.h": "c94d90261faff2797dc8e91f64fc3e4fc04836bb842fd3d2436aaeaf4c257567",
+    "pro/core/Station.h": "645e7ef0f7b7d9c942061b82c62828f8f21288c9a40d2fdfd550db9bb2c61a15",
     "pro/core/CallMetadata.cpp": "1e1b63cb778982ad4bda6e9fd879f9d97d33d55aea4e3e28a67980d06fdbc9cc",
     "pro/core/ActivityView.cpp": "6521c2eaed02afca11dddf7b24ceaf7facb015559985f90039a9ff8c5e3947c7",
     "pro/core/Keyboard.h": "96621ae6205fee8000911f51d2b74e4b311e6e374ed026f8263bd6bd459b70b5",
-    "pro/core/Appearance.h": "e327591e0555abc61d3b36799d7bfed0fe01a3c1cfa09bd605c1594a035d422c",
+    "pro/core/Appearance.h": "c00952b0c67244355b324694fc6cb1205fdef288579bdabe91ea94adfb5e42ee",
     "pro/core/TextReveal.h": "99ca1d203f99c5dc0735481f82a068ae581b1dd2d4c64b7706578427e7f4f7ff",
     "pro/core/CallMetadata.h": "a994164892ad092dfac2e3fa5f716a7174d0e3f8759523faeb4fb7a2ef44581e",
     "pro/core/BandHopping.cpp": "25815c9f657e4fbde254425b22b1c072a5904fa8f7aa2abf8e9614f6fde615cd",
@@ -95,7 +96,7 @@
     "pro/core/ActivityView.h": "e4dd40aa98b17e5a33e4b08a38039665cdd22aba26429f74322d9d5f70613d59",
     "pro/core/PackedSpectrum.h": "f7dc13105214614f1f92b5113e98805869a5d4d590cedb8388f4857a61efd459",
     "pro/core/HelpReferences.h": "380bbf23324acbe22b78af2dcfd5e47b18684bf1a9ea37650a4240a438463b99",
-    "pro/core/Keyboard.cpp": "bed8c52cfb3736f27b7cc45444098fd59dad60ea9af9d02bea399385fc3791cf",
+    "pro/core/Keyboard.cpp": "390a589a5c89620492c533f421bafd4a531b5295eb46b3ca84f96accef6b9c88",
     "pro/core/ReceiveView.h": "5f1276865413219a57110fc201117527a6392f0c309664d2a26823ac01964b0b",
     "pro/core/BandHopping.h": "52dd13cc67c4ea6ec7d1a6e65e7b9c59e9e3bbd0466eeaad9896e9e50f5e8484",
     "pro/app/Info.plist.in": "d89d5d8e278fa13babcc2a8130501d647c04b2bbf3a61daae10f0ea2a78e875a",
@@ -105,6 +106,7 @@
     "pro/tests/ReceiveViewTests.cpp": "a157fe4a49dd0325cf897df149dbfd3e54cb542b2c7a8ab7da09d196dec86f72",
     "pro/tests/ActivityViewTests.cpp": "37824ef7647d31a726eb3e6e8a9d294cd0601aa37742c7d4413de52105728eb9",
     "pro/tests/WeatherReplyTests.cpp": "970ddf0fbbcf26a39c6c1956cd6cf2c4b3d7ec53ab391bd7c01d7381693260c1",
+    "pro/tests/WaterfallControlsTests.cpp": "4798b5b6cc187ef11a1c57951449cb76544522b7a9ede4475cf3914399c2fbfb",
     "pro/tests/ReceiveLogTests.cpp": "6f6e735e9008409271fa190093bf444db92b9bb53f1b07e383de91764beef81c",
     "pro/tests/RecoveryTests.cpp": "3a142b2e1cbe16d76bcd9f700b96d0b68246930bfff5c68f14e64bb478e7776d",
     "pro/tests/RigTests.cpp": "b98a26a14a4cdaeb863d2c7efe7eb579fd93944aad4aad79fe115ef94b295f7a",
@@ -161,7 +163,7 @@
     "pro/modem/PROVENANCE.md": "50f441b4de2862258147ebe5ebcd31578b8ff74e9b88af4ad95619e34c96aa3e",
     "pro/modem/JS8.hpp": "7936d4cc84a0c3a29f63981eb538a778812f29a6f52b72afa1d50ea754a46f7b",
     "pro/import/LegacyTypes.h": "88047687c50527c8b6106bf2e1ed8477c629f1a76ecadd1d33aedf64a1d27fc4",
-    "pro/import/OriginalImport.cpp": "cf48b77d7b123908ac7aa7fce1f5b2be5642a07137a62aacd8befbac703e50a4",
+    "pro/import/OriginalImport.cpp": "4bf89d6666fc3f912099dfd433e3f49ec7ec10de7089858d9b7d01c19a9ed5bc",
     "pro/import/PROVENANCE.md": "7784cba2f12c2149dce9d2e1b5e6ee11281850f976c899b32e36597ab0bf8209",
     "pro/import/README.md": "854ccf9a4b59252eb3b1542cf567dacc244725205f36167261aee20a860ea989",
     "pro/import/OriginalImport.h": "6f3d6e56b35810f087dd1f92437147aa9abaa79e676352474d2c77def950ab6e",
@@ -265,7 +267,7 @@
     "strictSignatureVerified": true,
     "tlsInitializationHomebrewDenied": true,
     "testedAndPackagedCodeMatches": true,
-    "textSectionSha256": "0c09c1f45fb6380f537325b64dd5435289cd3ff09c194224f0d7ea7e47c15fb7"
+    "textSectionSha256": "c658ffdfe6b732eb9cde9be710931fd592137e2afa6f91fde050583540042128"
   },
   "preservation": {
     "cwIdInactive": true,
@@ -282,15 +284,14 @@
     "panelPreferencesPreserved": true,
     "proLeftClosedByInstaller": true
   },
+  "limits": [
+    "No physical radio/RF or cross-platform runtime acceptance",
+    "New filter defaults apply only to missing preferences; too-narrow widths expand to the selected speed minimum",
+    "macOS arm64, minimum macOS 27.3, ad-hoc signed; not notarized"
+  ],
   "deployment": {
     "installed": true,
     "published": false,
     "status": "Installed as authorized; release publication pending."
-  },
-  "limits": [
-    "No physical radio/RF or cross-platform runtime acceptance",
-    "Manual entries follow upstream default zero placeholders/now age; blank-telemetry conditional is not enabled upstream by default",
-    "Previously saved fabricated telemetry is not guessed or destructively migrated; re-add a manual entry or receive a real decode",
-    "macOS arm64, minimum macOS 27.3, ad-hoc signed; not notarized"
-  ]
+  }
 }

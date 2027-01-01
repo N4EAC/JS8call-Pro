@@ -2,6 +2,8 @@
 
 Standalone C++20/wxWidgets JS8Call client with the upstream JS8 modem and message codec, PortAudio input/output, decoded activity and a measured audio waterfall. It runs without the original JS8Call application. Hamlib CAT/PTT, original Commander/HRD drivers, Windows OmniRig source and TCI CAT/audio are connected. Full upstream feature parity remains in progress.
 
+BETA 1.14 adds upstream wheel/fine tuning and release-position selection to the waterfall, mode-dependent receive-filter widths and quick presets, and receive-only filter centering. New-profile filter defaults match upstream; explicit saved preferences and panel sizes remain. [Source comparison, limits and tests](../docs/js8call-pro/BETA-1.14-WATERFALL-CONTROLS.md).
+
 BETA 1.13 matches upstream logbook lookup by exact full callsign and newest inserted nonempty fields. Log edits refresh activity; logged locator fallback supplies the table, API and log dialog while retaining live grids. Manually added stations keep upstream unset/zero telemetry instead of the local tuning values. [Behavior, source evidence and offline validation](../docs/js8call-pro/BETA-1.13-CALL-METADATA.md).
 
 BETA 1.12 adds View → Lock Call Activity Width, enabled by default without resetting the saved width. Unlock it for deliberate resizing. The VU now scales proportionally and stays centered, so the face, needle and clip LED cannot stretch with the column. [Layout behavior and checks](../docs/js8call-pro/BETA-1.12-METER-LAYOUT.md).

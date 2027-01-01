@@ -4,9 +4,11 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.13)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.14)
 
 ## Current update
+
+BETA 1.14 matches upstream waterfall wheel tuning, release-position mouse selection and receive-filter menus. Filter minimum widths follow the selected JS8 speed; centering the receive filter no longer retunes the transmit offset. Saved preferences remain; missing filter preferences use upstream defaults. [Source comparison and validation](docs/js8call-pro/BETA-1.14-WATERFALL-CONTROLS.md).
 
 BETA 1.13 corrects logbook metadata to use exact full callsigns and the newest inserted nonempty fields. Log edits refresh activity; live grids precede logged locator fallback in the table, API and log dialog. Manually added stations keep upstream unset/zero defaults rather than local tuning telemetry. [Source comparison and validation](docs/js8call-pro/BETA-1.13-CALL-METADATA.md).
 

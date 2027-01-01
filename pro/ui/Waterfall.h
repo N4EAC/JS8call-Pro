@@ -37,6 +37,7 @@ private:
     bool filter_ = false;
     int width_ = 120;
     std::function<void(int)> selectOffset_;
+    bool selectingOffset_=false;
     std::deque<PackedSpectrum> history_;
     int gainDb_ = 0;
     int startHz_=350,endHz_=2600,average_=1,spectrumPercent_=36;

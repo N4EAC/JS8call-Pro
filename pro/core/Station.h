@@ -25,6 +25,7 @@ inline constexpr std::array<Mode, 4> modes{{
     {Speed::Slow, "Slow", 30, 25, true},
 }};
 const Mode& mode(Speed speed);
+int minimumFilterWidth(Speed speed);
 
 struct BandPreset { std::string_view name; std::int64_t dialHz; };
 // Upstream FrequencyList.cpp default_frequency_list, in its original order.
@@ -51,8 +52,8 @@ struct StationState {
     int driftMs = 0;
     Speed speed = Speed::Normal;
     std::string draft;
-    bool filterEnabled = false;
-    int filterWidthHz = 120;
+    bool filterEnabled = true;
+    int filterWidthHz = 2000;
 };
 
 enum class Operation {
