@@ -1,3 +1,7 @@
+# BETA 1.13 — logbook metadata and manual stations
+
+Call Activity resolves exact full-callsign logbook details in newest insertion order, field by field, and refreshes after log edits. Grid shows four characters; hover for the full locator, or hover the worked marker for Last Logged. Add Station now uses upstream unset/zero defaults rather than copying local radio telemetry; its zero signal values and now age are placeholders. [Parity details and earlier-review correction](BETA-1.13-CALL-METADATA.md).
+
 # BETA 1.12 — right-column width lock
 
 View → Lock Call Activity Width is initially enabled. It preserves the current saved width; uncheck it to drag the divider, then recheck to freeze the new width. The VU face always preserves its aspect ratio. [Behavior and checks](BETA-1.12-METER-LAYOUT.md).

@@ -95,7 +95,7 @@ class MessageStore::Impl {
 public:
     mutable std::recursive_mutex mutex;
     sqlite3* db=nullptr; std::string directory;
-    std::uint64_t inboxRevision=0;
+    std::uint64_t inboxRevision=0,metadataRevision=0;
     std::map<std::pair<int,std::string>,std::int64_t> receivedFrames;
     std::string receiveDate;
     bool receiveHeader=true;
@@ -144,6 +144,7 @@ std::int64_t MessageStore::put(const InboxItem& item,const std::string& key) {
     } catch(...) { impl_->sql("ROLLBACK;");throw; }
 }
 std::uint64_t MessageStore::inboxRevision() const {std::lock_guard lock(impl_->mutex);return impl_->inboxRevision;}
+std::uint64_t MessageStore::metadataRevision() const {std::lock_guard lock(impl_->mutex);return impl_->metadataRevision;}
 int MessageStore::unreadCount() const { std::lock_guard lock(impl_->mutex);Query query(impl_->db,"SELECT count(*) FROM inbox_v1 WHERE json_extract(blob,'$.type')='UNREAD'");return query.row()?static_cast<int>(query.number(0)):0; }
 std::vector<InboxItem> MessageStore::inbox(const std::string& type) const {
     std::lock_guard lock(impl_->mutex);Query query(impl_->db,"SELECT id,blob FROM inbox_v1 WHERE (?='' OR json_extract(blob,'$.type')=?) ORDER BY id DESC");query.text(1,type);query.text(2,type);std::vector<InboxItem> result;
@@ -151,7 +152,7 @@ std::vector<InboxItem> MessageStore::inbox(const std::string& type) const {
 }
 std::optional<InboxItem> MessageStore::message(std::int64_t id) const { std::lock_guard lock(impl_->mutex);Query query(impl_->db,"SELECT blob FROM inbox_v1 WHERE id=?");query.integer(1,id);if(query.row())return decode(id,query.value(0));return {}; }
 std::string MessageStore::messageJson(std::int64_t id) const {std::lock_guard lock(impl_->mutex);Query query(impl_->db,"SELECT blob FROM inbox_v1 WHERE id=?");query.integer(1,id);return query.row()?query.value(0):std::string{};}
-void MessageStore::contact(const Contact& c){if(!validCallsign(c.call))throw std::invalid_argument("Invalid contact callsign.");std::lock_guard lock(impl_->mutex);Query query(impl_->db,"INSERT INTO pro_contacts_v1(call,name,comments) VALUES(?,?,?) ON CONFLICT(call) DO UPDATE SET name=excluded.name,comments=excluded.comments");query.text(1,c.call);query.text(2,c.name);query.text(3,c.comments);query.row();}
+void MessageStore::contact(const Contact& c){if(!validCallsign(c.call))throw std::invalid_argument("Invalid contact callsign.");std::lock_guard lock(impl_->mutex);Query query(impl_->db,"INSERT INTO pro_contacts_v1(call,name,comments) VALUES(?,?,?) ON CONFLICT(call) DO UPDATE SET name=excluded.name,comments=excluded.comments");query.text(1,c.call);query.text(2,c.name);query.text(3,c.comments);query.row();++impl_->metadataRevision;}
 std::vector<Contact> MessageStore::contacts() const{std::lock_guard lock(impl_->mutex);Query query(impl_->db,"SELECT call,name,comments FROM pro_contacts_v1 ORDER BY call");std::vector<Contact> out;while(query.row())out.push_back({query.value(0),query.value(1),query.value(2)});return out;}
 void MessageStore::setType(std::int64_t id,const std::string& type) {
     std::lock_guard lock(impl_->mutex);Query query(impl_->db,"UPDATE inbox_v1 SET blob=json_set(blob,'$.type',?) WHERE id=?");query.text(1,type);query.integer(2,id);query.row();++impl_->inboxRevision;
@@ -190,12 +191,12 @@ std::int64_t MessageStore::lastQsoId() const {std::lock_guard lock(impl_->mutex)
 std::vector<QsoEntry> MessageStore::qsos(std::int64_t after) const { std::lock_guard lock(impl_->mutex);Query query(impl_->db,"SELECT id,blob FROM pro_qso_v1 WHERE id>? ORDER BY id");query.integer(1,after);std::vector<QsoEntry> result;while(query.row())result.push_back(qsoRead(query.number(0),query.value(1)));return result; }
 void MessageStore::state(const std::string& key,const std::string& value){std::lock_guard lock(impl_->mutex);Query query(impl_->db,"INSERT INTO pro_state_v1(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");query.text(1,key);query.text(2,value);query.row();}
 std::string MessageStore::state(const std::string& key) const{std::lock_guard lock(impl_->mutex);Query query(impl_->db,"SELECT value FROM pro_state_v1 WHERE key=?");query.text(1,key);return query.row()?query.value(0):std::string{};}
-void MessageStore::eraseContact(const std::string& call){std::lock_guard lock(impl_->mutex);Query query(impl_->db,"DELETE FROM pro_contacts_v1 WHERE call=?");query.text(1,call);query.row();}
-int MessageStore::importQsos(const std::vector<QsoEntry>& entries){std::lock_guard lock(impl_->mutex);std::set<std::string> known;for(const auto& e:qsos())known.insert(qsoJson(e));int count=0;impl_->sql("BEGIN IMMEDIATE");try{for(const auto& e:entries){if(e.call.empty()||e.frequencyHz<1||e.onMs<1||e.offMs<e.onMs)throw std::runtime_error("Invalid imported QSO.");validateAdditionalFields(e.additional);const auto json=qsoJson(e);if(!known.insert(json).second)continue;Query insert(impl_->db,"INSERT INTO pro_qso_v1(blob) VALUES(?)");insert.text(1,json);insert.row();++count;}impl_->sql("COMMIT");}catch(...){impl_->sql("ROLLBACK");throw;}exportLogs();return count;}
+void MessageStore::eraseContact(const std::string& call){std::lock_guard lock(impl_->mutex);Query query(impl_->db,"DELETE FROM pro_contacts_v1 WHERE call=?");query.text(1,call);query.row();if(sqlite3_changes(impl_->db))++impl_->metadataRevision;}
+int MessageStore::importQsos(const std::vector<QsoEntry>& entries){std::lock_guard lock(impl_->mutex);std::set<std::string> known;for(const auto& e:qsos())known.insert(qsoJson(e));int count=0;impl_->sql("BEGIN IMMEDIATE");try{for(const auto& e:entries){if(e.call.empty()||e.frequencyHz<1||e.onMs<1||e.offMs<e.onMs)throw std::runtime_error("Invalid imported QSO.");validateAdditionalFields(e.additional);const auto json=qsoJson(e);if(!known.insert(json).second)continue;Query insert(impl_->db,"INSERT INTO pro_qso_v1(blob) VALUES(?)");insert.text(1,json);insert.row();++count;}impl_->sql("COMMIT");}catch(...){impl_->sql("ROLLBACK");throw;}if(count)++impl_->metadataRevision;exportLogs();return count;}
 std::int64_t MessageStore::logQso(const QsoEntry& item) {
     validateAdditionalFields(item.additional);
     if(item.call.empty()||item.frequencyHz<1||item.onMs<1||item.offMs<item.onMs)throw std::runtime_error("QSO needs a callsign, frequency and valid UTC start/end times.");
-    std::lock_guard lock(impl_->mutex);if(item.id){Query exists(impl_->db,"SELECT id FROM pro_qso_v1 WHERE id=?");exists.integer(1,item.id);if(!exists.row())throw std::runtime_error("QSO no longer exists.");Query update(impl_->db,"UPDATE pro_qso_v1 SET blob=? WHERE id=?");update.text(1,qsoJson(item));update.integer(2,item.id);update.row();exportLogs();return item.id;}Query query(impl_->db,"INSERT INTO pro_qso_v1(blob) VALUES(?)");query.text(1,qsoJson(item));query.row();const auto id=sqlite3_last_insert_rowid(impl_->db);exportLogs();return id;
+    std::lock_guard lock(impl_->mutex);if(item.id){Query exists(impl_->db,"SELECT id FROM pro_qso_v1 WHERE id=?");exists.integer(1,item.id);if(!exists.row())throw std::runtime_error("QSO no longer exists.");Query update(impl_->db,"UPDATE pro_qso_v1 SET blob=? WHERE id=?");update.text(1,qsoJson(item));update.integer(2,item.id);update.row();++impl_->metadataRevision;exportLogs();return item.id;}Query query(impl_->db,"INSERT INTO pro_qso_v1(blob) VALUES(?)");query.text(1,qsoJson(item));query.row();const auto id=sqlite3_last_insert_rowid(impl_->db);++impl_->metadataRevision;exportLogs();return id;
 }
 std::string MessageStore::adif(const QsoEntry& e) {
     validateAdditionalFields(e.additional);
@@ -232,7 +233,7 @@ void MessageStore::logDirected(const DirectedLog& record,std::int64_t now,std::i
     const auto line=utc(now)+"\t"+s(QLocale().toString(dial/1.e6,'f',6))+"\t"+std::to_string(selectedOffset)+"\t"+formatSignalReport(record.snr)+"\t"+text;
     std::lock_guard lock(impl_->mutex);impl_->append("DIRECTED.TXT",line,true);
 }
-void MessageStore::clearLog(bool qsos){std::lock_guard lock(impl_->mutex);if(qsos){impl_->sql("DELETE FROM pro_qso_v1");exportLogs();}else{impl_->replace("ALL.TXT","");impl_->receiveHeader=true;}}
+void MessageStore::clearLog(bool qsos){std::lock_guard lock(impl_->mutex);if(qsos){impl_->sql("DELETE FROM pro_qso_v1");if(sqlite3_changes(impl_->db))++impl_->metadataRevision;exportLogs();}else{impl_->replace("ALL.TXT","");impl_->receiveHeader=true;}}
 void MessageStore::logTransmit(const std::string& text,std::int64_t ms,std::int64_t dial,bool completed) {
     std::lock_guard lock(impl_->mutex);impl_->append("ALL.TXT",utc(ms)+"  Transmitting "+s(QString::number(dial/1e6,'f',6))+" MHz JS8: "+oneLine(text)+(completed ? "" : " [HALTED / INCOMPLETE]"));
 }

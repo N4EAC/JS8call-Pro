@@ -32,6 +32,7 @@ public:
     std::int64_t put(const InboxItem&,const std::string& receiveKey={});
     int unreadCount() const;
     std::uint64_t inboxRevision() const;
+    std::uint64_t metadataRevision() const;
     std::vector<InboxItem> inbox(const std::string& type="") const;
     std::optional<InboxItem> message(std::int64_t) const;
     void setType(std::int64_t,const std::string&);

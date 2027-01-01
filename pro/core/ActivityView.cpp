@@ -8,8 +8,9 @@
 namespace js8pro {
 void migrateActivitySort(UiPreferences& prefs,int version){if(version>=2)return;if(prefs.bandSort>=1&&prefs.bandSort<=3)prefs.bandReverse=!prefs.bandReverse;if(prefs.callSort>=1&&prefs.callSort<=3)prefs.callReverse=!prefs.callReverse;}
 std::int64_t activityTimestamp(const Activity& a){return a.lastUtcMs?a.lastUtcMs:a.utcMs;}
-bool activityFresh(const Activity& a,int minutes,std::int64_t now){return !minutes||(now-activityTimestamp(a))/1000/60<minutes;}
-std::string activityAge(std::int64_t stamp,std::int64_t now){const auto delta=(now-stamp)/1000;if(delta>=86400)return std::to_string(delta/86400)+"d";if(delta>=3600)return std::to_string(delta/3600)+"h";if(delta>=60)return std::to_string(delta/60)+"m";if(delta>=15)return std::to_string(delta-delta%15)+"s";return "now";}
+Activity manualStationActivity(const std::string& call){Activity a;a.from=call;return a;}
+bool activityFresh(const Activity& a,int minutes,std::int64_t now){return !minutes||!activityTimestamp(a)||(now-activityTimestamp(a))/1000/60<minutes;}
+std::string activityAge(std::int64_t stamp,std::int64_t now){if(!stamp)return "now";const auto delta=(now-stamp)/1000;if(delta>=86400)return std::to_string(delta/86400)+"d";if(delta>=3600)return std::to_string(delta/3600)+"h";if(delta>=60)return std::to_string(delta/60)+"m";if(delta>=15)return std::to_string(delta-delta%15)+"s";return "now";}
 bool bandActivityVisible(const Activity& a,int minutes,std::optional<int> selected,bool heartbeats,std::int64_t now){
     if(a.text.empty())return false;
     if((!selected||a.offsetHz!=*selected)&&!activityFresh(a,minutes,now))return false;

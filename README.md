@@ -4,9 +4,11 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.12)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.13)
 
 ## Current update
+
+BETA 1.13 corrects logbook metadata to use exact full callsigns and the newest inserted nonempty fields. Log edits refresh activity; live grids precede logged locator fallback in the table, API and log dialog. Manually added stations keep upstream unset/zero defaults rather than local tuning telemetry. [Source comparison and validation](docs/js8call-pro/BETA-1.13-CALL-METADATA.md).
 
 BETA 1.12 adds View → Lock Call Activity Width, initially enabled while retaining the saved width. Unlock it for deliberate resizing. The VU face now keeps its proportions and stays centered instead of stretching with the column. [Layout behavior and checks](docs/js8call-pro/BETA-1.12-METER-LAYOUT.md).
 

@@ -4,6 +4,7 @@
 #include "core/DynamicStation.h"
 #include "core/Appearance.h"
 #include "core/ActivityView.h"
+#include "core/CallMetadata.h"
 #include "core/TextReveal.h"
 #include "engine/RadioEngine.h"
 #include "network/Api.h"
@@ -95,6 +96,7 @@ private:
     void clearReceiveActivity();
     void rebuildBands();
     void refreshContacts();
+    wxString callActivityTip(unsigned row,unsigned column) const;
     void activityMenu(bool calls);
     void sortMenu(bool calls,wxWindow* anchor);
     void notify(const wxString& title,const wxString& text);
@@ -151,7 +153,8 @@ private:
     std::string activityBand_;
     std::map<std::string,std::pair<std::map<std::pair<int,int>,Activity>,std::map<std::string,Activity>>> bandCache_;
     std::map<std::string,Contact> contacts_;
-    std::map<std::string,QsoEntry> worked_;
+    LoggedCalls worked_;
+    std::uint64_t metadataRevision_=0;
     std::optional<StationSettings> persistentStation_;
     DynamicStation dynamicStation_;
     Station station_{engine_};

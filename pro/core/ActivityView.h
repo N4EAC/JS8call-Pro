@@ -7,6 +7,7 @@
 namespace js8pro {
 void migrateActivitySort(UiPreferences&,int storedVersion);
 std::int64_t activityTimestamp(const Activity&);
+Activity manualStationActivity(const std::string& call);
 bool activityFresh(const Activity&,int minutes,std::int64_t now);
 std::string activityAge(std::int64_t timestamp,std::int64_t now);
 bool bandActivityVisible(const Activity&,int minutes,std::optional<int> selectedOffset,bool showHeartbeats,std::int64_t now);
