@@ -1,32 +1,36 @@
 {
-  "revision": "v0.21.5-beta.1.11",
+  "revision": "v0.21.5-beta.1.12",
+  "baseline": "v0.21.5-beta.1.11",
   "version": "0.21.5",
-  "release": "BETA 1",
-  "baseline": "v0.21.5-beta.1.10",
   "configurations": {
     "release": {
-      "passed": 45,
+      "focusedPassed": 5,
       "failed": 0,
-      "seconds": 78.44,
-      "finalFocusedReportHttpUpdatePassed": 1
+      "seconds": 0.7
     },
     "debug": {
-      "passed": 45,
+      "focusedPassed": 5,
       "failed": 0,
-      "seconds": 78.96,
-      "finalFocusedReportHttpUpdatePassed": 1
+      "seconds": 1.19
     },
     "sanitizer": {
-      "passed": 45,
+      "focusedPassed": 5,
       "failed": 0,
-      "seconds": 252.34,
-      "finalFocusedReportHttpUpdatePassed": 1
+      "seconds": 3.09
     }
   },
+  "nativeUi": {
+    "release": "GRAY PASS",
+    "debug": "LIGHT PASS",
+    "sanitizer": "DARK PASS",
+    "finalExtractedBundle": "GRAY PASS"
+  },
+  "fullSuiteRepeated": false,
+  "validationScope": "UI-only change: focused controls/settings/layout/aspect, activity and update regressions; no modem/audio soak repeat",
   "sourceSha256": {
-    "pro/CMakeLists.txt": "859054860df0df4eeffaf52dcfa3968c7782d802177a083d4749b70f33ab4c82",
+    "pro/CMakeLists.txt": "c43fdc75bea4aa46396bedaf9da4aa689bd1b438a8e21bed64c3bbc63a545d01",
     "pro/.DS_Store": "8c6a30b93af1425e93ea37bdde2474f7989bb408b9210b1dd9e45795cbd4e4f8",
-    "pro/README.md": "947c5920fbc57dac0f46c701a7cafa6b31c8a114054f76911d8f83113808d052",
+    "pro/README.md": "19e1dc573d8aee62f726fecb10efce27c91eab345c214b5e6bba2113fdb5d536",
     "pro/.gitignore": "21a5fcfef76f67d88bb9ad647f52e2d4fd901709078d884f3063270c790756a4",
     "pro/packaging/macos_bundle.py": "8a4e54963a5d0bca119a9ae8ff18c9bd95ab0eba808b3bc32c5de1ade654b4ef",
     "pro/ui/OnlineTools.h": "f88aa19bd41cdba7756deefd52da741ee36741d05c9793660d41dca845bb661a",
@@ -41,7 +45,7 @@
     "pro/ui/MessagingDialogs.cpp": "bc9444a99d8687414b7c14c63048064ec80f4a272c633ad2859af4e0d4c1f8e0",
     "pro/ui/ConsoleButton.cpp": "c26550a650f420ae2d629f11cfa80a874f1986d3b40b33c978ca2d57d86848b7",
     "pro/ui/Waterfall.cpp": "f02e25433f0d23194a75db9895f551ce394e250bceb40b6deebea604b4e88522",
-    "pro/ui/MainFrame.cpp": "cfc562a1fbca7ee4e4b254f87d31afe771a961e42f24181eae8e3bb262879d8b",
+    "pro/ui/MainFrame.cpp": "9d95908b0462c86096acafe9140094f0e982d614668d784be7ac58462484376c",
     "pro/ui/SettingsDialog.cpp": "02755ba48ce898267a9d25ea3e88d88ae450da191db96045e9242c91948d863f",
     "pro/ui/Waterfall.h": "44edf93fb3fcb08f581474ac856d52ed6a6c0455412968d6c4c58edae1004194",
     "pro/ui/BrandingMac.mm": "3452455d0a74725758832f2fbab22f6d740de26243bd575e31db159cb350f5ef",
@@ -54,9 +58,9 @@
     "pro/ui/InputGainKnob.h": "8ca65b35c815625be49323d68d7ad21cd4d0cc2d976ab6d1d48836cdd48ea768",
     "pro/ui/ConsoleReadout.cpp": "bafb99702a2b1f064e2a0f8fcf3fe3a1e3082714cf3a42008871e80f4b0fc319",
     "pro/ui/ConsoleFonts.cpp": "36b22bb6a020a08cce70d25aea81bf1c4bc53530b1e6bb1d8968350729ccfc6e",
-    "pro/ui/MainFrame.h": "f11113b201fed1e6f11e58c44f3b2d1490d629a0bd985c5165e29c6e285bb9f2",
+    "pro/ui/MainFrame.h": "c6bd852d6e6495b3e9d1b4b2c96e0f1c192c4060317f691c97ca52aa8a99ecfd",
     "pro/ui/AnalogVuMeter.h": "253a85fd67503ff1aacc29e3a2df69a08918e79f3bc19843cc6e7d4201ffd8e9",
-    "pro/ui/AnalogVuMeter.cpp": "b6dfa37f11f33a067a5fe9a4757a09e57cf77668bbf230bb682894f0dc9630b5",
+    "pro/ui/AnalogVuMeter.cpp": "e910ee49c444f52321b690c0e444561088aa6c868c5eff02ced2a19f460095ef",
     "pro/ui/SettingsDialog.h": "bd4c29c0ff61c3ad660e265489001f3a58794123660fa5232abdb88c6ea61009",
     "pro/ui/ConsoleFonts.h": "d04beb15cdd1bcca2905868e60ad7a778ef6dccaec17f15e6fd8ab821ae29d19",
     "pro/ui/Branding.cpp": "250d05fdecb3f8cdf880121ffc682543da98e4eb9d1b373295b51642cec2a654",
@@ -76,7 +80,7 @@
     "pro/core/Station.cpp": "131c697833d4d101e528253525e74104fa41c8a00df1fa6c10d3896630e5af8c",
     "pro/core/Version.h.in": "cc447fe6d8e95adfd1b70615b1bb7664abf2cd76ffda6fde60a7dd948c0bb0f7",
     "pro/core/Profiles.cpp": "1c72ce397c8a1ccb584f089401eceebc4d9cd26706c8c722fd75a45f93c3074c",
-    "pro/core/PanelLayout.h": "ffd9c0ed8f78272fdf39d160afeb29cd65f21977baa9b7ac1d7df9a8fc891b06",
+    "pro/core/PanelLayout.h": "053a9c9660d3fc6df104833f3044bf5e93c0d5de515d7a25b4c35af42bcb838d",
     "pro/core/Frequency.cpp": "f9a2b9d62ba7fd45ea38ccbabead83f05fa69e428916263da4dddd899c9ae16e",
     "pro/core/UserProfiles.h": "1153c9bb3705717c27c44889402f06e43dc7765de42dba8d896ae17534425353",
     "pro/core/DynamicStation.h": "d5a512bc4299f30a5c750a0be59a1ae1898da9155f486043cdfa484f7aa5f55c",
@@ -120,7 +124,7 @@
     "pro/tests/TransmitTests.cpp": "241460b1e4370b2a1fdee02dba521760076a8600eebb9d32f7857330b4b5f9b8",
     "pro/tests/offline-macos.sb": "b1c3cb8d1e0643277b29adbd7c55f4bc2a3806ec9154695328f3b020a09aab89",
     "pro/tests/OutputGainTests.cpp": "a30b28ff8aa7819dbc9fb81a6adb4962bd89e157b7237fe15f3bf8922451d2c9",
-    "pro/tests/ControlsTests.cpp": "54f026d9f5e17b3095a333dcf082a2b0f9ed7987043212f8f87504368002b51e",
+    "pro/tests/ControlsTests.cpp": "842c4e7eb3040f5b7cbae2b6d3ca9509cf3c444a05d60cedc8901854c8a8042c",
     "pro/tests/StationTests.cpp": "74f4d04381334659cb511c75f82da7a0a17d43f5a2a939c7dd58a7500886f44a",
     "pro/tests/MessagingTests.cpp": "5d87b86dd6990e947d24e0607b3a913b20f694723fa2a11334e76f245a7a04b7",
     "pro/tests/DictionaryTests.cpp": "da625bc7c291864c4e51d727389660cd7158a1a8779414fb490951d27cd395e9",
@@ -256,47 +260,31 @@
     "pro/reporting/upstream/APRSISClient.h": "3b718940e680f96a4b1224a42c753024b0bf3724e1b6e150155ca0405e3d617a",
     "pro/reporting/upstream/PSKReporter.cpp": "c05b2930a4ce12c86075a75e4ad7c6583c14c477b4d8f373c0244ccd3024c556"
   },
-  "https": {
-    "nativeBackendBundled": true,
+  "bundle": {
+    "strictSignatureVerified": true,
     "tlsInitializationHomebrewDenied": true,
-    "publicGitHubGetAndReleaseParsingHomebrewDenied": true,
-    "githubRequestReadOnly": true,
-    "issuePosted": false,
-    "browserOpened": false
+    "testedAndPackagedCodeMatches": true,
+    "textSectionSha256": "749831d6c1e17c9d4770dc4c25268b1540bb2da678e4513c031b3a648a2119af"
   },
   "preservation": {
     "cwIdInactive": true,
-    "mainPanelSizingSourceUnchanged": true,
-    "modemAndTciSourceUnchanged": true,
-    "savedSettingsWrittenByWork": false,
+    "modemTciMessagingAudioSourceUnchanged": true,
+    "existingPreferredWidthsNotReset": true,
+    "realSettingsWrittenByWork": false,
+    "installedAppModified": false,
     "otherAppsModified": false,
-    "radioConnectedByWork": false,
+    "realRadioConnectedByWork": false,
     "physicalAudioDeviceOpenedByWork": false,
-    "transmittedByWork": false,
-    "allProfileHashesUnchangedDuringInstall": true,
-    "savedProfileFilesPreserved": 5,
-    "panelPreferencesPreserved": true,
-    "proLeftClosed": true
-  },
-  "bundle": {
-    "strictSignatureVerified": true,
-    "testedAndPackagedCodeMatches": true,
-    "textSectionSha256": "39ce434d04581b06dbc12836177e5203493cc4d2d06d56ae214c6647a2c56a6c"
+    "transmittedByWork": false
   },
   "deployment": {
-    "installed": true,
+    "installed": false,
     "published": false,
-    "status": "Installed after explicit authorization; release publication pending."
+    "status": "Prepared; awaiting authorization for BETA 1.12"
   },
   "limits": [
-    "No issue was posted; browser sign-in and final issue submission remain user steps",
-    "No production self-update was installed or relaunched as a test",
-    "No physical radio/RF or cross-platform acceptance",
+    "No physical radio or cross-platform runtime validation",
+    "Width retains saved preference subject to available window space and existing minimum-content limits",
     "macOS arm64, minimum macOS 27.3, ad-hoc signed; not notarized"
-  ],
-  "nativeUi": {
-    "release": "GRAY PASS; final packaged ZIP",
-    "debug": "LIGHT PASS",
-    "sanitizer": "DARK PASS"
-  }
+  ]
 }

@@ -2,6 +2,8 @@
 
 Standalone C++20/wxWidgets JS8Call client with the upstream JS8 modem and message codec, PortAudio input/output, decoded activity and a measured audio waterfall. It runs without the original JS8Call application. Hamlib CAT/PTT, original Commander/HRD drivers, Windows OmniRig source and TCI CAT/audio are connected. Full upstream feature parity remains in progress.
 
+BETA 1.12 adds View → Lock Call Activity Width, enabled by default without resetting the saved width. Unlock it for deliberate resizing. The VU now scales proportionally and stays centered, so the face, needle and clip LED cannot stretch with the column. [Layout behavior and checks](../docs/js8call-pro/BETA-1.12-METER-LAYOUT.md).
+
 BETA 1.11 repairs bundled HTTPS support for Check Updates/weather and replaces token-based issue posting with a reviewed GitHub browser draft. No token is required; users sign in normally on GitHub and submit there. Long reports have an explicit copy-and-paste fallback. [Cause, behavior and validation](../docs/js8call-pro/BETA-1.11-HTTPS-REPORTING.md).
 
 BETA 1.10 adds UNSELECT beside CLEAR in Call Activity and Control → Deselect Station. It retains station/activity/history and the draft, clears both table selections, resumes selection-paused HB and reapplies activity aging immediately. Panel width preferences are retained. [Selection parity review](../docs/js8call-pro/BETA-1-PARITY-REVIEW-4.md).

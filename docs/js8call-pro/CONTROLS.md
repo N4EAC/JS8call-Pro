@@ -1,3 +1,7 @@
+# BETA 1.12 — right-column width lock
+
+View → Lock Call Activity Width is initially enabled. It preserves the current saved width; uncheck it to drag the divider, then recheck to freeze the new width. The VU face always preserves its aspect ratio. [Behavior and checks](BETA-1.12-METER-LAYOUT.md).
+
 # BETA 1.11 — HTTPS and issue reporting
 
 Help → Report an Issue no longer requests a token. Review the report and open a GitHub draft; sign in normally and click Submit new issue there. The required public name/email disclosure remains. Long reports use an explicit copy-and-open action. Check Updates uses bundled native HTTPS; errors distinguish missing TLS, HTTP, rate limits and connectivity. [Details](BETA-1.11-HTTPS-REPORTING.md).

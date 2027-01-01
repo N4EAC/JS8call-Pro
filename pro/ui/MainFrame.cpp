@@ -65,7 +65,7 @@ namespace js8pro {
 namespace {
 enum Id {
     Frequency = wxID_HIGHEST + 100, Offset, DeselectStation, BandPane, CallsPane, WaterfallPane,
-    FrequencyPane, WaterfallControls, TimingControls, Statusbar, Fullscreen,
+    FrequencyPane, WaterfallControls, TimingControls, Statusbar, Fullscreen, LockCallsWidth,
     ClearBand, ClearCalls, ClearRx, ClearAll, FocusReply, FocusRx, FocusBand,
     FocusCalls, ModeNormal, ModeFast, ModeTurbo, ModeSlow, Halt, ResetFrames,
     Tooltips, Copyright, Inbox, BandColumns, CallColumns, MonitorRx, Transmitter,
@@ -253,6 +253,7 @@ void MainFrame::buildMenus() {
         view->AppendCheckItem(entry.first, entry.second)->Check(entry.first != TimingControls);
     }
     view->AppendCheckItem(Fullscreen, "Show Fullscreen\tF11");
+    view->AppendCheckItem(LockCallsWidth,"Lock Call Activity Width")->Check(callsWidthLocked_);
     auto* themes = new wxMenu; themes->AppendRadioItem(LightTheme,"LIGHT"); themes->AppendRadioItem(DarkTheme,"DARK"); themes->AppendRadioItem(GrayTheme,"GRAY");
     view->AppendSubMenu(themes,"Theme"); view->Append(ConsoleFonts,"Console Fonts...");
     view->Append(ResetFrames, "Reset Frame Sizes");
@@ -401,6 +402,7 @@ void MainFrame::buildMenus() {
         case ClearCalls: activityInbox_.recovered.clear();engine_.clearHeard();callActivity_.clear();clearSelectedStation();callSelectedTimes_.clear();configureEngine();refreshState();renderActivities();break;
         case ClearRx: clearReceiveActivity();break;
         case DeselectStation: unselectStation();break;
+        case LockCallsWidth: callsWidthLocked_=e.IsChecked();GetMenuBar()->Check(LockCallsWidth,callsWidthLocked_);activeDivider_=nullptr;fitPanelSizes();if(!smokeTest_)saveSettings();break;
         case FocusReply: composer_->SetFocus(); break;
         case FocusRx: receive_->SetFocus(); break;
         case FocusBand: if(!bandVisible_){setActivityVisible(true,true);GetMenuBar()->Check(BandPane,true);}bandTable_->SetFocus();break;
@@ -549,6 +551,7 @@ wxPanel* MainFrame::buildActivities(wxWindow* parent) {
     for(auto* splitter:{activities_,chatCalls_,chatText_}){
         splitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGING,[this,splitter](wxSplitterEvent& e){
             if(e.GetEventObject()!=splitter){e.Skip();return;}
+            if(splitter==chatCalls_&&callsWidthLocked_&&layoutReady_&&!fittingPanels_){activeDivider_=nullptr;e.Veto();return;}
             if(layoutReady_&&!fittingPanels_)activeDivider_=splitter;
             const int gap=splitter->GetSashSize();const bool vertical=splitter==chatText_;
             const int before=vertical?receive_->GetParent()->GetSizer()->GetMinSize().y:splitter==activities_?FromDIP(210):composer_->GetParent()->GetSizer()->GetMinSize().x+(bandVisible_?FromDIP(210)+activities_->GetSashSize():0);
@@ -557,6 +560,7 @@ wxPanel* MainFrame::buildActivities(wxWindow* parent) {
         });
         splitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGED,[this,splitter](wxSplitterEvent& e){
             if(e.GetEventObject()!=splitter){e.Skip();return;}
+            if(splitter==chatCalls_&&callsWidthLocked_&&layoutReady_&&!fittingPanels_){activeDivider_=nullptr;schedulePanelFit();e.Skip();return;}
             if(layoutReady_&&!fittingPanels_&&activeDivider_==splitter){activeDivider_=nullptr;if(splitter==activities_)bandWidth_=e.GetSashPosition();else if(splitter==chatCalls_)callsWidth_=splitter->GetClientSize().x-e.GetSashPosition()-splitter->GetSashSize();else if(splitter->GetClientSize().y)receiveShare_=e.GetSashPosition()*1000/splitter->GetClientSize().y;schedulePanelFit();}e.Skip();
         });
         splitter->Bind(wxEVT_SPLITTER_DOUBLECLICKED,[](wxSplitterEvent& e){e.Veto();});
@@ -1722,8 +1726,22 @@ bool MainFrame::smokeCheck() {
     if(station_.state().draft!="LOCAL INSERT MACRO")return fail(__LINE__);
     draft("LOCAL DRAFT");
     if (station_.state().draft != "LOCAL DRAFT" || offset_->GetValue() != 1725 || speed_->GetSelection() != 3) return fail(__LINE__);
-    const auto savedBandWidth=bandWidth_,savedCallsWidth=callsWidth_,savedReceiveShare=receiveShare_;
-    const auto drag=[&](wxSplitterWindow* splitter,int position){wxSplitterEvent changing(wxEVT_SPLITTER_SASH_POS_CHANGING,splitter);changing.SetEventObject(splitter);changing.SetSashPosition(position);splitter->GetEventHandler()->ProcessEvent(changing);splitter->SetSashPosition(changing.GetSashPosition());wxSplitterEvent changed(wxEVT_SPLITTER_SASH_POS_CHANGED,splitter);changed.SetEventObject(splitter);changed.SetSashPosition(changing.GetSashPosition());splitter->GetEventHandler()->ProcessEvent(changed);};
+    const auto savedBandWidth=bandWidth_,savedCallsWidth=callsWidth_,savedReceiveShare=receiveShare_;const bool savedCallsLock=callsWidthLocked_;
+    const auto setCallLock=[&](bool locked){wxCommandEvent event(wxEVT_MENU,LockCallsWidth);event.SetInt(locked);GetEventHandler()->ProcessEvent(event);};
+    const auto drag=[&](wxSplitterWindow* splitter,int position){wxSplitterEvent changing(wxEVT_SPLITTER_SASH_POS_CHANGING,splitter);changing.SetEventObject(splitter);changing.SetSashPosition(position);splitter->GetEventHandler()->ProcessEvent(changing);if(!changing.IsAllowed())return;splitter->SetSashPosition(changing.GetSashPosition());wxSplitterEvent changed(wxEVT_SPLITTER_SASH_POS_CHANGED,splitter);changed.SetEventObject(splitter);changed.SetSashPosition(changing.GetSashPosition());splitter->GetEventHandler()->ProcessEvent(changed);};
+    setCallLock(true);const int lockedCallSash=chatCalls_->GetSashPosition(),lockedCallWidth=callsPane_->GetSize().x;
+    drag(chatCalls_,lockedCallSash-FromDIP(80));
+    if(chatCalls_->GetSashPosition()!=lockedCallSash||callsWidth_!=savedCallsWidth||!GetMenuBar()->IsChecked(LockCallsWidth))return fail(__LINE__);
+    const auto lockedWindowSize=GetClientSize();SetClientSize(wxSize(lockedWindowSize.x+FromDIP(200),lockedWindowSize.y));Layout();root_->Layout();fitPanelSizes();
+    if(callsPane_->GetSize().x!=lockedCallWidth||callsWidth_!=savedCallsWidth)return fail(__LINE__);
+    SetClientSize(lockedWindowSize);Layout();root_->Layout();fitPanelSizes();
+    if(callsPane_->GetSize().x!=lockedCallWidth||callsWidth_!=savedCallsWidth)return fail(__LINE__);
+    if(callTable_->GetItemCount()){
+        const auto text=callTable_->GetTextValue(0,0);callTable_->SetTextValue(wxString('W',200),0,0);fitTable(callTable_,0);fitPanelSizes();
+        if(callsPane_->GetSize().x!=lockedCallWidth||callsWidth_!=savedCallsWidth)return fail(__LINE__);
+        callTable_->SetTextValue(text,0,0);fitTable(callTable_,0);
+    }
+    setCallLock(false);
     drag(activities_,FromDIP(300));drag(chatCalls_,chatCalls_->GetClientSize().x-FromDIP(220)-chatCalls_->GetSashSize());receiveShare_=450;fitPanelSizes();
     const auto adjustedBand=activities_->GetSashPosition(),adjustedCall=chatCalls_->GetClientSize().x-chatCalls_->GetSashPosition()-chatCalls_->GetSashSize();
     setActivityVisible(true,false);setActivityVisible(false,false);setActivityVisible(false,true);setActivityVisible(true,true);fitPanelSizes();
@@ -1741,10 +1759,10 @@ bool MainFrame::smokeCheck() {
     if(std::abs(activities_->GetSashPosition()-adjustedBand)>FromDIP(3)||bandWidth_!=FromDIP(300)||callsWidth_!=FromDIP(220)){std::fprintf(stderr,"Panel restore: actual band=%d before=%d preferred band=%d calls=%d\n",activities_->GetSashPosition(),adjustedBand,bandWidth_,callsWidth_);return fail(__LINE__);}
     wxStringInputStream emptyConfig("");wxFileConfig layoutConfig(emptyConfig);layoutConfig.DisableAutoSave();
     savePanelSizes(layoutConfig);bandWidth_=callsWidth_=0;receiveShare_=550;loadPanelSizes(layoutConfig);
-    if(bandWidth_!=FromDIP(300)||callsWidth_!=FromDIP(220)||receiveShare_!=450)return fail(__LINE__);
+    if(bandWidth_!=FromDIP(300)||callsWidth_!=FromDIP(220)||receiveShare_!=450||callsWidthLocked_||GetMenuBar()->IsChecked(LockCallsWidth))return fail(__LINE__);
     wxStringInputStream legacyText("[layout]\nleftSash=300\nrightSash=750\nchatSash=480\n");wxFileConfig legacyLayout(legacyText);legacyLayout.DisableAutoSave();loadPanelSizes(legacyLayout);
-    if(std::abs(bandWidth_-chatCalls_->GetClientSize().x*30/100)>FromDIP(1)||receiveShare_!=480)return fail(__LINE__);
-    bandWidth_=savedBandWidth;callsWidth_=savedCallsWidth;receiveShare_=savedReceiveShare;fitPanelSizes();
+    if(std::abs(bandWidth_-chatCalls_->GetClientSize().x*30/100)>FromDIP(1)||receiveShare_!=480||!callsWidthLocked_||!GetMenuBar()->IsChecked(LockCallsWidth))return fail(__LINE__);
+    bandWidth_=savedBandWidth;callsWidth_=savedCallsWidth;receiveShare_=savedReceiveShare;setCallLock(savedCallsLock);fitPanelSizes();
     SpectrumFrame visual;visual.binHz=12000.f/4096;visual.db.assign(2048,-75.f);
     wxYieldIfNeeded();
     for(int i=0;i<128;++i){waterfall_->append(visual);waterfall_->Update();}
@@ -2089,9 +2107,11 @@ void MainFrame::fitPanelSizes(){
     fittingPanels_=false;
 }
 void MainFrame::savePanelSizes(wxConfigBase& config){
+    config.Write("layout/callsWidthLocked",callsWidthLocked_);
     config.Write("layout/bandWidth",ToDIP(bandWidth_));config.Write("layout/callsWidth",ToDIP(callsWidth_));config.Write("layout/receiveShare",receiveShare_);
 }
 void MainFrame::loadPanelSizes(wxConfigBase& config){
+    callsWidthLocked_=config.ReadBool("layout/callsWidthLocked",true);GetMenuBar()->Check(LockCallsWidth,callsWidthLocked_);
     const int oldBand=chatCalls_->GetClientSize().x*std::clamp(config.ReadLong("layout/leftSash",320),1L,999L)/1000;
     const int oldCalls=(chatCalls_->GetClientSize().x-oldBand-activities_->GetSashSize())*(1000-std::clamp(config.ReadLong("layout/rightSash",700),1L,999L))/1000;
     bandWidth_=FromDIP(std::clamp(config.ReadLong("layout/bandWidth",ToDIP(oldBand)),100L,2000L));

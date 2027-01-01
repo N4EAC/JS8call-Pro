@@ -1,0 +1,15 @@
+Test project $WORKSPACE/pro/build
+    Start  1: upstream-activity-aging
+1/5 Test  #1: upstream-activity-aging .........................   Passed    0.26 sec
+    Start  2: upstream-activity-inbox
+2/5 Test  #2: upstream-activity-inbox .........................   Passed    0.04 sec
+    Start  3: upstream-activity-sorting
+3/5 Test  #3: upstream-activity-sorting .......................   Passed    0.04 sec
+    Start  7: offline-online-features
+4/5 Test  #7: offline-online-features .........................   Passed    0.60 sec
+    Start 15: controls-settings-shortcuts-audio-permissions
+5/5 Test #15: controls-settings-shortcuts-audio-permissions ...   Passed    0.25 sec
+
+100% tests passed out of 5
+
+Total Test time (real) =   1.19 sec

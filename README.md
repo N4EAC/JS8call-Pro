@@ -4,9 +4,11 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.11)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.12)
 
 ## Current update
+
+BETA 1.12 adds View → Lock Call Activity Width, initially enabled while retaining the saved width. Unlock it for deliberate resizing. The VU face now keeps its proportions and stays centered instead of stretching with the column. [Layout behavior and checks](docs/js8call-pro/BETA-1.12-METER-LAYOUT.md).
 
 BETA 1.11 fixes a missing bundled HTTPS backend affecting Check Updates and other web services. Report an Issue now opens a reviewed GitHub browser draft with normal sign-in; no token is required. Long reports have an explicit copy-and-paste fallback. [Cause and validation](docs/js8call-pro/BETA-1.11-HTTPS-REPORTING.md).
 

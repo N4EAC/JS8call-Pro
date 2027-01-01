@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/AnalogVuMeter.h"
 #include "ui/Theme.h"
+#include "core/PanelLayout.h"
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 #include <algorithm>
@@ -45,7 +46,9 @@ void AnalogVuMeter::paint(wxPaintEvent&){
     const auto muted=dark?wxColour(167,178,175):wxColour(77,85,82);
     wxAutoBufferedPaintDC dc(this);dc.SetBackground(wxBrush(GetBackgroundColour()));dc.Clear();
     auto graphics=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::Create(dc));if(!graphics)return;
-    auto& g=*graphics;const auto size=GetClientSize();g.Scale(size.x/174.0,size.y/96.0);
+    auto& g=*graphics;const auto size=GetClientSize();const auto face=fitAspect(size.x,size.y,174,96);
+    if(face.scale<=0)return;
+    g.Translate(face.x,face.y);g.Scale(face.scale,face.scale);
     const double w=174,h=96,cx=87,cy=89,r=62;
     g.SetPen(wxPen(dark?wxColour(96,102,108):wxColour(128,139,148),1));g.SetBrush(g.CreateLinearGradientBrush(0,0,0,h,dark?wxColour(86,92,98):wxColour(238,242,245),dark?wxColour(19,22,26):wxColour(152,163,173)));g.DrawRoundedRectangle(.5,.5,w-1,h-1,7);
     g.SetPen(wxPen(dark?wxColour(5,7,9):wxColour(98,107,113),1));g.SetBrush(wxBrush(dark?wxColour(7,10,12):wxColour(177,183,178)));g.DrawRoundedRectangle(3,3,w-6,h-6,5);

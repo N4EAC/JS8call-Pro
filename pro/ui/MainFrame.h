@@ -124,6 +124,7 @@ private:
     void savePanelSizes(wxConfigBase&);
     void schedulePanelFit();
     int bandWidth_=0,callsWidth_=0,receiveShare_=550;
+    bool callsWidthLocked_=true;
     wxSplitterWindow* activeDivider_=nullptr;
     bool fittingPanels_=false,panelFitPending_=false,layoutReady_=false;
     wxPoint normalPosition_; wxSize normalClientSize_;
