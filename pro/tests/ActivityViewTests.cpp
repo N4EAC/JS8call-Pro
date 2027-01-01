@@ -5,6 +5,7 @@
 #include <QTimeZone>
 #include <iostream>
 #include <stdexcept>
+#include <limits>
 using namespace js8pro;
 namespace {
 constexpr std::int64_t now=1800000000000LL;
@@ -30,6 +31,13 @@ void inboxFlags(){
     auto state=activityInbox({m,newer,other,read,group,old},"N0CALL/P",now);check(state.counts["K1ABC"]==2&&state.counts["@TEST"]==1&&!state.has("K2ABC"),"inbox ownership/type/48-hour rules differ");check(state.recovered.size()==1&&state.recovered.at("K1ABC").snr==-2&&state.recovered.at("K1ABC").offsetHz==1700,"inbox-only sender metadata not recovered");check(state.nextExpiryMs==group.utcMs+172800000LL,"group expiry cache deadline wrong");auto afterRead=activityInbox({},"N0CALL/P",now,&state);check(!afterRead.has("K1ABC")&&afterRead.recovered.contains("K1ABC")&&callActivityVisible(afterRead.recovered.at("K1ABC"),0,"",afterRead,now)&&!callActivityVisible(afterRead.recovered.at("K1ABC"),2,"",afterRead,now),"mark-read discarded known sender history or bypassed aging");check(!activityInbox({group},"N0CALL/P",group.utcMs+172800000LL).has("@TEST"),"group count survived exact 48-hour boundary");
     auto a=row("K1ABC",1500);a.cqUtc=now-299999;check(callActivityFlag(a,false,now)=="☎","recent CQ icon missing");a.cqUtc=now-300000;check(callActivityFlag(a,false,now).empty(),"CQ flag persisted beyond five minutes");a.ackUtc=now-86400000;check(callActivityFlag(a,false,now)=="★","ACK star incorrectly expired");check(callActivityFlag(a,true,now)=="⚑","unread flag did not override ACK/CQ");
 }
+void telemetry(){
+    for(const auto& [snr,text]:std::vector<std::pair<int,std::string>>{{-61,""},{-60,"-60 dB"},{-9,"-09 dB"},{-1,"-01 dB"},{0,"+00 dB"},{1,"+01 dB"},{9,"+09 dB"},{60,"+60 dB"},{61,""},{-64,""},{std::numeric_limits<int>::max(),""},{std::numeric_limits<int>::min(),""}})check(activitySignalText(snr)==text,"activity SNR padding/range differs from Varicode::formatSNR");
+    for(const auto& [seconds,text]:std::vector<std::pair<float,std::string>>{{0,"0 ms"},{.009f,"9 ms"},{-.009f,"-9 ms"},{.0129f,"12 ms"},{-.0129f,"-12 ms"},{.0009f,"0 ms"},{-.0009f,"0 ms"},{1.234f,"1234 ms"}})check(activityDriftText(seconds)==text,"activity drift lost millisecond resolution or truncation differs");
+    for(float invalid:{std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN(),std::numeric_limits<float>::max()})check(activityDriftText(invalid).empty(),"nonfinite/out-of-range drift displayed as fabricated telemetry");
+    auto a=row("K1ABC",1500);a.utcMs=1700000000000LL;a.lastUtcMs=1700000001000LL;check(activityUtcTip(a)=="2023-11-14 22:13:21 UTC","timestamp tooltip not UTC/latest frame");a.lastUtcMs=0;check(activityUtcTip(a)=="2023-11-14 22:13:20 UTC","timestamp fallback lost");a.utcMs=0;check(activityUtcTip(a).empty(),"manual timestamp fabricated");
+    a.cqUtc=now-299999;check(callActivityFlagTip(a,false,now)=="Calling CQ (4m)","CQ tooltip age differs");a.cqUtc=now-300000;check(callActivityFlagTip(a,false,now).empty(),"expired CQ tooltip persists");a.ackUtc=now-86400000;check(callActivityFlagTip(a,false,now)=="Hearing Your Station (1d)","ACK tooltip expired or wrong age");check(callActivityFlagTip(a,true,now)=="Message Available","inbox tooltip priority differs");
+}
 void sortingHighlights(){
     ActivityInbox inbox;std::vector<Activity> rows{row("K3ABC",2000,20000),row("K1ABC",1000,0),row("K2ABC",1000,10000)};
     sortActivityRows(rows,1,false,true,inbox,"EM73");check(order(rows)=="K3ABC,K2ABC,K1ABC,","timestamp not oldest first");sortActivityRows(rows,4,true,true,inbox,"EM73");check(order(rows)=="K3ABC,K2ABC,K1ABC,","offset reverse/tie ordering differs");
@@ -44,4 +52,4 @@ void sortingHighlights(){
     a.text="PARTIAL TEXT  ";a.lowConfidence=true;a.complete=true;check(bandActivityText(a,"EOT","MFI")=="[PARTIAL TEXT] EOT","low-confidence brackets/EOT not source-compatible");a.sequenceValid=false;check(bandActivityText(a,"EOT","MFI")=="[PARTIAL TEXT] MFI","missing-frame indicator lost");
 }
 }
-int main(int argc,char** argv){QCoreApplication app(argc,argv);try{const std::string part=argc>1?argv[1]:"all";if(part=="aging"||part=="all")aging();if(part=="inbox"||part=="all")inboxFlags();if(part=="sorting"||part=="all")sortingHighlights();std::cout<<"Activity "<<part<<": PASS\n";}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(int argc,char** argv){QCoreApplication app(argc,argv);try{const std::string part=argc>1?argv[1]:"all";if(part=="aging"||part=="all")aging();if(part=="inbox"||part=="all")inboxFlags();if(part=="telemetry"||part=="all")telemetry();if(part=="sorting"||part=="all")sortingHighlights();std::cout<<"Activity "<<part<<": PASS\n";}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

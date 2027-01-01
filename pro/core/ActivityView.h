@@ -21,6 +21,10 @@ struct ActivityInbox {
 };
 ActivityInbox activityInbox(const std::vector<InboxItem>&,const std::string& stationCall,std::int64_t now,const ActivityInbox* previous=nullptr);
 bool callActivityVisible(const Activity&,int minutes,const std::string& selectedCall,const ActivityInbox&,std::int64_t now);
+std::string activitySignalText(int snr);
+std::string activityDriftText(float seconds);
+std::string activityUtcTip(const Activity&);
+std::string callActivityFlagTip(const Activity&,bool hasMessage,std::int64_t now);
 std::string callActivityFlag(const Activity&,bool hasMessage,std::int64_t now);
 void sortActivityRows(std::vector<Activity>&,int by,bool reverse,bool calls,const ActivityInbox&,const std::string& myGrid);
 }

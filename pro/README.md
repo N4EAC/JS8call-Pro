@@ -143,3 +143,5 @@ The 0.8 pass also adds a 20-cycle CAT fault/reconnect and TCP partial-client/reb
 Physical radio PTT/CAT, on-air interoperability, overnight/field endurance and other OS builds still require bench validation. The earlier [0.8 installed-app input-only diagnostic](../screenshots/pro-audio-check-0.8.txt) passed: see that report for authorization, bundle identity, spectrum count and RMS on MacBook Pro Microphone channel 0. It did not key a radio, open output or save audio. See the [0.20 verification record](../docs/js8call-pro/VERIFICATION-0.20.md).
 
 Source changes use GPL-3.0-or-later; preserve original and third-party notices and see [COPYING](../COPYING).
+
+BETA 1.15 matches upstream activity SNR formatting and millisecond drift precision, and adds ACK/CQ, UTC-age and full-message tooltips. Raw telemetry, saved settings and panel widths remain unchanged.

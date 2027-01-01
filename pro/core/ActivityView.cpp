@@ -2,6 +2,8 @@
 #include "core/ActivityView.h"
 #include "core/upstream/Geodesic.hpp"
 #include <QString>
+#include <QDateTime>
+#include <limits>
 #include <QRegularExpression>
 #include <algorithm>
 #include <sstream>
@@ -34,6 +36,19 @@ ActivityInbox activityInbox(const std::vector<InboxItem>& inbox,const std::strin
     }return state;
 }
 bool callActivityVisible(const Activity& a,int minutes,const std::string& selected,const ActivityInbox& inbox,std::int64_t now){return a.from==selected||inbox.has(a.from)||activityFresh(a,minutes,now);}
+std::string activitySignalText(int snr){const auto text=formatSignalReport(snr);return text.empty()?text:text+" dB";}
+std::string activityDriftText(float seconds){
+    const auto ms=1000*seconds;
+    if(!std::isfinite(ms)||double(ms)<std::numeric_limits<int>::min()||double(ms)>std::numeric_limits<int>::max())return {};
+    return std::to_string(static_cast<int>(ms))+" ms";
+}
+std::string activityUtcTip(const Activity& a){const auto stamp=activityTimestamp(a);return stamp?QDateTime::fromMSecsSinceEpoch(stamp,Qt::UTC).toString("yyyy-MM-dd HH:mm:ss 'UTC'").toStdString():std::string{};}
+std::string callActivityFlagTip(const Activity& a,bool message,std::int64_t now){
+    if(message)return "Message Available";
+    if(a.ackUtc)return "Hearing Your Station ("+activityAge(a.ackUtc,now)+")";
+    if(a.cqUtc&&(now-a.cqUtc)/1000/60<5)return "Calling CQ ("+activityAge(a.cqUtc,now)+")";
+    return {};
+}
 std::string callActivityFlag(const Activity& a,bool message,std::int64_t now){return message?"⚑":a.ackUtc?"★":a.cqUtc&&(now-a.cqUtc)/1000/60<5?"☎":"";}
 void sortActivityRows(std::vector<Activity>& rows,int by,bool reverse,bool calls,const ActivityInbox& inbox,const std::string& grid){
     std::stable_sort(rows.begin(),rows.end(),[calls](const auto& a,const auto& b){return calls?a.from<b.from:a.offsetHz<b.offsetHz;});

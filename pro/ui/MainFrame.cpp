@@ -536,6 +536,7 @@ wxPanel* MainFrame::buildActivities(wxWindow* parent) {
         if(row>=0){selectedCall_=callTable_->GetTextValue(row,0).ToStdString(wxConvUTF8);renderingActivities_=true;bandTable_->UnselectAll();renderingActivities_=false;}
         configureEngine(); refreshState();
     });
+    bandTable_->Bind(wxEVT_MOTION,[this](wxMouseEvent& e){wxDataViewItem item;wxDataViewColumn* column=nullptr;bandTable_->HitTest(e.GetPosition(),item,column);const int row=bandTable_->ItemToRow(item);const auto tip=bandActivityTip(row<0?unsigned(-1):unsigned(row),column?column->GetModelColumn():unsigned(-1));if(!bandTable_->GetToolTip()||bandTable_->GetToolTip()->GetTip()!=tip)bandTable_->SetToolTip(tip);e.Skip();});
     callTable_->Bind(wxEVT_MOTION,[this](wxMouseEvent& e){wxDataViewItem item;wxDataViewColumn* column=nullptr;callTable_->HitTest(e.GetPosition(),item,column);const int row=callTable_->ItemToRow(item);const auto tip=callActivityTip(row<0?unsigned(-1):unsigned(row),column?column->GetModelColumn():unsigned(-1));if(!callTable_->GetToolTip()||callTable_->GetToolTip()->GetTip()!=tip)callTable_->SetToolTip(tip);e.Skip();});
     callTable_->Bind(wxEVT_DATAVIEW_ITEM_ACTIVATED,[this](wxDataViewEvent&){activateSelectedStation();});
     callTable_->Bind(wxEVT_DATAVIEW_ITEM_CONTEXT_MENU,[this](wxDataViewEvent& e){const int row=callTable_->ItemToRow(e.GetItem());if(row>=0){callTable_->SelectRow(row);selectedCall_=callTable_->GetTextValue(row,0).ToStdString();}activityMenu(true);});
@@ -949,13 +950,13 @@ void MainFrame::renderActivities() {
     std::vector<Activity> groupRows;for(const auto& call:subscribedGroups(prefs)){Activity row;row.from=call;groupRows.push_back(row);}callRows_.insert(callRows_.begin(),groupRows.begin(),groupRows.end());
     static_cast<ActivityStore*>(bandTable_->GetStore())->prefs=preferences_;static_cast<ActivityStore*>(callTable_->GetStore())->prefs=preferences_;
     bandTable_->Freeze();bandTable_->DeleteAllItems();
-    for(const auto& a:bandRows_){wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::Format("%d",a.offsetHz),age(a),wxString::Format("%+d",a.snr),wxString::Format("%+.1f s",a.driftSeconds),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(bandActivityText(a,preferences_.eot,preferences_.mfi))})row.push_back(wxVariant(text));bandTable_->AppendItem(row,activityHighlight(a,preferences_,station_.state().settings.callsign));}bandTable_->Thaw();
+    for(const auto& a:bandRows_){wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::Format("%d",a.offsetHz),age(a),wxString::FromUTF8(activitySignalText(a.snr)),wxString::FromUTF8(activityDriftText(a.driftSeconds)),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(bandActivityText(a,preferences_.eot,preferences_.mfi))})row.push_back(wxVariant(text));bandTable_->AppendItem(row,activityHighlight(a,preferences_,station_.state().settings.callsign));}bandTable_->Thaw();
     if(selectedBand)for(unsigned i=0;i<bandRows_.size();++i)if(bandRows_[i].speed==selectedBand->first&&bandRows_[i].offsetHz==selectedBand->second){bandTable_->SelectRow(i);break;}
     callTable_->Freeze();callTable_->DeleteAllItems();unsigned index=0,selected=0;bool hasSelection=false;
     for(const auto& a:callRows_){const auto& call=a.from;
         if(validGroupAddress(call)){wxVector<wxVariant> row;for(unsigned column=0;column<callTable_->GetColumnCount();++column)row.push_back(wxVariant(column==0?wxString::FromUTF8(call):column==4&&activityInbox_.has(call)?wxString::FromUTF8("⚑"):wxString{}));callTable_->AppendItem(row);if(call==selectedCall_){selected=index;hasSelection=true;}++index;continue;}
         const auto detail=callMetadata(call,a.grid,worked_,contacts_);const auto v=gridVector(station_.state().settings.grid,detail.grid,preferences_.miles);
-        wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::FromUTF8(call),wxString::Format("%+d",a.snr),wxString::FromUTF8(detail.grid).Left(4),age(a),wxString::FromUTF8(callActivityFlag(a,activityInbox_.has(call),now)),wxString::Format("%d",a.offsetHz),wxString::Format("%+.1f s",a.driftSeconds),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(v.distance),wxString::FromUTF8(v.bearing),detail.worked?"✓":"",wxString::FromUTF8(detail.name),wxString::FromUTF8(detail.comments)})row.push_back(wxVariant(text));callTable_->AppendItem(row,activityHighlight(a,preferences_,station_.state().settings.callsign));if(call==selectedCall_){selected=index;hasSelection=true;}++index;
+        wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::FromUTF8(call),wxString::FromUTF8(activitySignalText(a.snr)),wxString::FromUTF8(detail.grid).Left(4),age(a),wxString::FromUTF8(callActivityFlag(a,activityInbox_.has(call),now)),wxString::Format("%d",a.offsetHz),wxString::FromUTF8(activityDriftText(a.driftSeconds)),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(v.distance),wxString::FromUTF8(v.bearing),detail.worked?"✓":"",wxString::FromUTF8(detail.name),wxString::FromUTF8(detail.comments)})row.push_back(wxVariant(text));callTable_->AppendItem(row,activityHighlight(a,preferences_,station_.state().settings.callsign));if(call==selectedCall_){selected=index;hasSelection=true;}++index;
     }
     if(hasSelection&&(!selectedBand||hadCallSelection))callTable_->SelectRow(selected);callTable_->Thaw();fitTable(bandTable_,5);fitTable(callTable_,0);renderingActivities_=false;
     updateSelectionControls();
@@ -1169,10 +1170,21 @@ void MainFrame::refreshContacts(){
     contacts_.clear();for(const auto& c:store->contacts())contacts_[c.call]=c;
     worked_=loggedCalls(store->qsos());metadataRevision_=revision;
 }
+wxString MainFrame::bandActivityTip(unsigned row,unsigned column) const {
+    const wxString help="Ctrl/Cmd + mouse wheel or +/- resizes console text. Sizes are also in Settings → UI.";
+    if(row>=bandRows_.size())return help;const auto& a=bandRows_[row];
+    if(column==1)return wxString::FromUTF8(activityUtcTip(a));
+    if(column==4)return wxString::FromUTF8(mode(a.speed).name);
+    if(column==5)return wxString::FromUTF8(bandActivityText(a,preferences_.eot,preferences_.mfi));
+    return help;
+}
 wxString MainFrame::callActivityTip(unsigned row,unsigned column) const {
     const wxString help="Ctrl/Cmd + mouse wheel or +/- resizes console text. Sizes are also in Settings → UI.";
     if(row>=callRows_.size()||!validCallsign(callRows_[row].from))return help;
     const auto& a=callRows_[row];const auto detail=callMetadata(a.from,a.grid,worked_,contacts_);
+    if(column==4)return wxString::FromUTF8(callActivityFlagTip(a,activityInbox_.has(a.from),wxGetUTCTimeMillis().GetValue()));
+    if(column==3&&activityTimestamp(a))return wxString::FromUTF8(activityUtcTip(a));
+    if(column==7)return wxString::FromUTF8(mode(a.speed).name);
     if(column==2&&!detail.grid.empty())return wxString::FromUTF8(detail.grid);
     if(column==10&&!detail.date.empty()){const auto d=wxString::FromUTF8(detail.date);return "Last Logged: "+d.Left(4)+"-"+d.Mid(4,2)+"-"+d.Mid(6,2);}
     if(column==11)return wxString::FromUTF8(detail.name);
@@ -2060,7 +2072,7 @@ bool MainFrame::smokeCheck() {
         int row=findCall("K9MET");if(row<0)return fail(__LINE__);
         const auto& manual=callActivity_.at("K9MET");
         if(activityTimestamp(manual)||manual.dialHz||manual.offsetHz||manual.snr||manual.speed!=Speed::Normal||!manual.grid.empty()||manual.complete)return fail(__LINE__);
-        if(callTable_->GetTextValue(row,1)!="+0"||callTable_->GetTextValue(row,2)!="FN31"||callTable_->GetTextValue(row,3)!="now"||callTable_->GetTextValue(row,5)!="0"||callTable_->GetTextValue(row,7)!=wxString::FromUTF8(mode(Speed::Normal).name)||callTable_->GetTextValue(row,10)!=wxString::FromUTF8("✓")||callTable_->GetTextValue(row,11)!="Newer name"||callTable_->GetTextValue(row,12)!="Newest comment")return fail(__LINE__);
+        if(callTable_->GetTextValue(row,1)!="+00 dB"||callTable_->GetTextValue(row,2)!="FN31"||callTable_->GetTextValue(row,3)!="now"||callTable_->GetTextValue(row,5)!="0"||callTable_->GetTextValue(row,7)!=wxString::FromUTF8(mode(Speed::Normal).name)||callTable_->GetTextValue(row,10)!=wxString::FromUTF8("✓")||callTable_->GetTextValue(row,11)!="Newer name"||callTable_->GetTextValue(row,12)!="Newest comment")return fail(__LINE__);
         if(callActivityTip(row,2)!="FN31PR"||callActivityTip(row,10)!="Last Logged: 2020-09-13"||!callActivityTip(row,1).Contains("no received timestamp")||selectedQso().grid!="FN31PR")return fail(__LINE__);
         if(callTable_->GetTextValue(row,8).empty())return fail(__LINE__);
         second.name="Edited middle name";store->logQso(second);tick();row=findCall("K9MET");if(row<0||callTable_->GetTextValue(row,11)!="Edited middle name")return fail(__LINE__);
@@ -2071,7 +2083,13 @@ bool MainFrame::smokeCheck() {
         if(!addStationAddress("K9MET/M"))return fail(__LINE__);row=findCall("K9MET/M");if(row<0||!callTable_->GetTextValue(row,2).empty()||!callTable_->GetTextValue(row,10).empty()||!callTable_->GetTextValue(row,11).empty())return fail(__LINE__);
         unselectStation();if(findCall("K9MET/M")<0)return fail(__LINE__);
         Activity received;received.from="K9MET";received.grid="EM74XX";received.messageId=99351;received.text="K9MET: LIVE TEST";received.utcMs=received.lastUtcMs=wxGetUTCTimeMillis().GetValue();received.snr=-17;received.offsetHz=1450;received.speed=Speed::Fast;received.dialHz=station_.state().requestedDialHz;receiveActivity(received);
-        row=findCall("K9MET");if(row<0||callTable_->GetTextValue(row,1)!="-17"||callTable_->GetTextValue(row,2)!="EM74"||callActivity_.at("K9MET").grid!="EM74XX")return fail(__LINE__);
+        row=findCall("K9MET");if(row<0||callTable_->GetTextValue(row,1)!="-17 dB"||callTable_->GetTextValue(row,2)!="EM74"||callActivity_.at("K9MET").grid!="EM74XX")return fail(__LINE__);
+        auto telemetry=received;telemetry.from="K8TEL";telemetry.messageId+=100;telemetry.snr=7;telemetry.driftSeconds=-.0129f;telemetry.offsetHz=1760;telemetry.command=" CQ";telemetry.to="@ALLCALL";telemetry.text="K8TEL: CQ EM73";receiveActivity(telemetry);
+        row=findCall("K8TEL");int bandRow=-1;for(unsigned i=0;i<bandRows_.size();++i)if(bandRows_[i].from=="K8TEL")bandRow=i;
+        if(row<0||bandRow<0||callTable_->GetTextValue(row,1)!="+07 dB"||bandTable_->GetTextValue(bandRow,2)!="+07 dB"||callTable_->GetTextValue(row,6)!="-12 ms"||bandTable_->GetTextValue(bandRow,3)!="-12 ms"||!callActivityTip(row,4).StartsWith("Calling CQ (")||!callActivityTip(row,3).EndsWith(" UTC")||!bandActivityTip(bandRow,1).EndsWith(" UTC")||!bandActivityTip(bandRow,5).Contains("K8TEL: CQ EM73"))return fail(__LINE__);
+        telemetry.messageId++;telemetry.snr=-64;telemetry.command=" SNR";telemetry.to="N0CALL";receiveActivity(telemetry);row=findCall("K8TEL");
+        if(row<0||!callTable_->GetTextValue(row,1).empty()||!callActivityTip(row,4).StartsWith("Hearing Your Station ("))return fail(__LINE__);
+
         selectedCall_="K9MET";if(selectedQso().grid!="EM74XX")return fail(__LINE__);addStationAddress("K9MET");if(activityTimestamp(callActivity_.at("K9MET"))||selectedQso().grid!="IO91WM")return fail(__LINE__);
         callActivity_=savedCalls;bandActivity_=savedBand;transcript_=savedTranscript;selectedCall_=savedSelected;callSelectedTimes_=savedTimes;station_.configure(savedStation);station_.dispatch({Operation::SetSpeed,int(savedSpeed)});station_.dispatch({Operation::SetOffset,savedOffset});engine_.configureMessaging(savedPrefs);configureEngine();renderActivities();renderTranscript();refreshState();
         if(bandWidth_!=savedBandWidth||callsWidth_!=savedCallWidth||receiveShare_!=savedShare||callsWidthLocked_!=savedLock)return fail(__LINE__);

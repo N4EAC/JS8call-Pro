@@ -1,3 +1,7 @@
+# BETA 1.15 activity telemetry follow-up
+
+Activity tables now match upstream SNR padding/range and millisecond drift display, with flag/age/full-message tooltips. Saved settings and panel widths are retained. [Details](BETA-1.15-ACTIVITY-TELEMETRY.md).
+
 # BETA 1.14 — waterfall and receive filters
 
 Waterfall wheel tunes on the 10-Hz grid; Control/Command wheel tunes 1 Hz. Press/drag/release selects the release position. Right-click for mode-valid filter-width presets and filter enable/center controls. Activity filter centering leaves the transmit offset unchanged. Minimum widths are Normal 70, Fast 112, Turbo 224 and Slow 45 Hz. [Defaults, source evidence and validation](BETA-1.14-WATERFALL-CONTROLS.md).

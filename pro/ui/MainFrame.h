@@ -96,6 +96,7 @@ private:
     void clearReceiveActivity();
     void rebuildBands();
     void refreshContacts();
+    wxString bandActivityTip(unsigned row,unsigned column) const;
     wxString callActivityTip(unsigned row,unsigned column) const;
     void activityMenu(bool calls);
     void sortMenu(bool calls,wxWindow* anchor);
