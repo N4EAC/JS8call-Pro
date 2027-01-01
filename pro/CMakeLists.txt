@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.27)
 project(JS8callPro VERSION 0.21.5 LANGUAGES CXX)
-set(JS8PRO_BUILD "BETA 1.9" CACHE STRING "Human-readable Pro build identifier")
-set(JS8PRO_RELEASE_TAG "v0.21.5-beta.1.9" CACHE STRING "GitHub release identity for this build")
+set(JS8PRO_BUILD "BETA 1.10" CACHE STRING "Human-readable Pro build identifier")
+set(JS8PRO_RELEASE_TAG "v0.21.5-beta.1.10" CACHE STRING "GitHub release identity for this build")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

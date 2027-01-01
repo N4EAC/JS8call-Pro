@@ -64,7 +64,7 @@
 namespace js8pro {
 namespace {
 enum Id {
-    Frequency = wxID_HIGHEST + 100, Offset, BandPane, CallsPane, WaterfallPane,
+    Frequency = wxID_HIGHEST + 100, Offset, DeselectStation, BandPane, CallsPane, WaterfallPane,
     FrequencyPane, WaterfallControls, TimingControls, Statusbar, Fullscreen,
     ClearBand, ClearCalls, ClearRx, ClearAll, FocusReply, FocusRx, FocusBand,
     FocusCalls, ModeNormal, ModeFast, ModeTurbo, ModeSlow, Halt, ResetFrames,
@@ -284,6 +284,7 @@ void MainFrame::buildMenus() {
     control->Append(Halt, "Halt"); control->AppendSeparator();
     control->Append(wxID_ADD, "Add Log Entry...\tF5");
     control->Append(AddStation,"Add New Station or Group...");
+    control->Append(DeselectStation,"Deselect Station");
     control->Append(Inbox, "Show Message Inbox...");
     control->Append(SavedEditor,"Edit Saved Messages...");
     auto* clear = new wxMenu;
@@ -399,6 +400,7 @@ void MainFrame::buildMenus() {
         case ClearBand: bandActivity_.clear(); renderActivities(); break;
         case ClearCalls: activityInbox_.recovered.clear();engine_.clearHeard();callActivity_.clear();clearSelectedStation();callSelectedTimes_.clear();configureEngine();refreshState();renderActivities();break;
         case ClearRx: clearReceiveActivity();break;
+        case DeselectStation: unselectStation();break;
         case FocusReply: composer_->SetFocus(); break;
         case FocusRx: receive_->SetFocus(); break;
         case FocusBand: if(!bandVisible_){setActivityVisible(true,true);GetMenuBar()->Check(BandPane,true);}bandTable_->SetFocus();break;
@@ -516,7 +518,11 @@ wxPanel* MainFrame::buildActivities(wxWindow* parent) {
     bandHeading_ = label(bandPane_, "Band Activity (20 m)"); bandHeading_->SetFont(GetFont().Bold());
     callsHeading_ = label(callActivityPane_, "Call Activity (20 m)"); callsHeading_->SetFont(GetFont().Bold());
     bandLayout->Add(bandHeading_, 0, wxALL, FromDIP(6));
-    auto* callHeader=new wxBoxSizer(wxHORIZONTAL);callHeader->Add(callsHeading_,1,wxALIGN_CENTER_VERTICAL|wxALL,FromDIP(6));button(callActivityPane_,callHeader,"CLEAR",[this]{keyboardCommand(ClearCalls);},"Clear heard callsigns while retaining subscribed groups.");callLayout->Add(callHeader,0,wxEXPAND);
+    callLayout->Add(callsHeading_,0,wxALL,FromDIP(6));
+    auto* callActions=new wxGridSizer(1,2,FromDIP(5),FromDIP(5));
+    unselect_=button(callActivityPane_,callActions,"UNSELECT",[this]{keyboardCommand(DeselectStation);},"Deselect the current station without removing activity, history or your draft.");
+    clearCalls_=button(callActivityPane_,callActions,"CLEAR",[this]{keyboardCommand(ClearCalls);},"Clear heard callsigns while retaining subscribed groups.");
+    callLayout->Add(callActions,0,wxEXPAND|wxLEFT|wxRIGHT|wxBOTTOM,FromDIP(6));
     bandTable_ = table(bandPane_, {"Offset", "Age", "SNR", "Time Delta", "Speed", "Message(s)"});
     bandTable_->GetColumn(3)->SetHidden(true);bandTable_->GetColumn(4)->SetHidden(true);
     callTable_ = table(callActivityPane_, {"Callsigns", "SNR", "Grid", "Age", wxString::FromUTF8("★"), "Offset", "Time Delta", "Speed", "Distance", wxString::FromUTF8("°"), wxString::FromUTF8("✓"), "Name", "Comment"});
@@ -891,6 +897,18 @@ void MainFrame::clearSelectedStation() {
     callSelectedTimes_.erase(selectedCall_);selectedCall_.clear();const bool wasRendering=renderingActivities_;renderingActivities_=true;
     if(callTable_)callTable_->UnselectAll();if(bandTable_)bandTable_->UnselectAll();renderingActivities_=wasRendering;
 }
+void MainFrame::unselectStation() {
+    clearSelectedStation();
+    configureEngine();
+    // Remove the selection's aging exemption immediately, without erasing data.
+    renderActivities();
+    refreshState();
+}
+void MainFrame::updateSelectionControls() {
+    const bool selected=!selectedCall_.empty()||callTable_->GetSelectedRow()!=wxNOT_FOUND||bandTable_->GetSelectedRow()!=wxNOT_FOUND;
+    unselect_->Enable(selected);
+    GetMenuBar()->Enable(DeselectStation,selected);
+}
 void MainFrame::activateSelectedStation() {
     if(!selectedCall_.empty())insertMessage(wxString::FromUTF8(selectedCall_));
 }
@@ -935,6 +953,7 @@ void MainFrame::renderActivities() {
         wxVector<wxVariant> row;for(const auto& text:wxArrayString{wxString::FromUTF8(call),wxString::Format("%+d",a.snr),wxString::FromUTF8(a.grid),age(a),wxString::FromUTF8(callActivityFlag(a,activityInbox_.has(call),now)),wxString::Format("%d",a.offsetHz),wxString::Format("%+.1f s",a.driftSeconds),wxString::FromUTF8(mode(a.speed).name),wxString::FromUTF8(v.distance),wxString::FromUTF8(v.bearing),logged!=worked_.end()?"✓":"",wxString::FromUTF8(name),wxString::FromUTF8(comments)})row.push_back(wxVariant(text));callTable_->AppendItem(row,activityHighlight(a,preferences_,station_.state().settings.callsign));if(call==selectedCall_){selected=index;hasSelection=true;}++index;
     }
     if(hasSelection&&(!selectedBand||hadCallSelection))callTable_->SelectRow(selected);callTable_->Thaw();fitTable(bandTable_,5);fitTable(callTable_,0);renderingActivities_=false;
+    updateSelectionControls();
 }
 void MainFrame::renderTranscript() {
     // Legacy text imports lack recipient and frequency metadata. Keep them in
@@ -984,6 +1003,7 @@ void MainFrame::renderTranscript() {
     }
 }
 void MainFrame::refreshState() {
+    updateSelectionControls();
     GetMenuBar()->Check(MultiDecode,multiDecode_);
     GetMenuBar()->Check(HoppingEnabled,hoppingEnabled_);
     const auto& s = station_.state();
@@ -1172,7 +1192,7 @@ void MainFrame::activityMenu(bool calls){
         wxTextEntryDialog comment(this,"Comment",wxString::FromUTF8(a.from),wxString::FromUTF8(c.comments));if(comment.ShowModal()!=wxID_OK)return;
         try{engine_.messageStore()->contact({a.from,name.GetValue().ToStdString(),comment.GetValue().ToStdString()});refreshContacts();renderActivities();}catch(const std::exception& error){wxMessageBox(wxString::FromUTF8(error.what()),"Contact",wxOK|wxICON_ERROR,this);}
     },validCallsign(a.from));
-    menu.AppendSeparator();item(calls?"Set callsign aging timer...":"Set Band Activity auto-clear timer...",[this,calls]{activityAgingDialog(calls);});item("Clear selected callsign",[this]{clearSelectedStation();configureEngine();refreshState();});item("Sort...",[this,calls]{sortMenu(calls,calls?static_cast<wxWindow*>(callTable_):static_cast<wxWindow*>(bandTable_));});
+    menu.AppendSeparator();item(calls?"Set callsign aging timer...":"Set Band Activity auto-clear timer...",[this,calls]{activityAgingDialog(calls);});item("Deselect station",[this]{unselectStation();});item("Sort...",[this,calls]{sortMenu(calls,calls?static_cast<wxWindow*>(callTable_):static_cast<wxWindow*>(bandTable_));});
     const_cast<wxDataViewListCtrl*>(table)->PopupMenu(&menu);
 }
 ApiState MainFrame::apiState() const {
@@ -1240,7 +1260,7 @@ void MainFrame::handleApiRequest(const ApiRequest& request) {
             }
             if(request.type=="STATION.DESELECT") {
                 api_.respond(request,apiState()); // Echo before selection-change telemetry.
-                clearSelectedStation();configureEngine();refreshState();api_.station(apiState());return;
+                unselectStation();api_.station(apiState());return;
             }
             if(request.type=="STATION.CLEAR_TEXT") {
                 if(engine_.status().framesRemaining)throw std::runtime_error("Halt transmission before clearing the protected composer.");
@@ -1660,7 +1680,13 @@ bool MainFrame::smokeCheck() {
     if(bandTable_->GetSelectedRow()!=wxNOT_FOUND||selectedCall_!="K1ABC")return fail(__LINE__);
     draft("UNSENT DRAFT");wxDataViewEvent activated(wxEVT_DATAVIEW_ITEM_ACTIVATED,callTable_,callTable_->RowToItem(callRow));callTable_->GetEventHandler()->ProcessEvent(activated);
     if(composer_->GetValue()!="UNSENT DRAFT K1ABC"||selectedQso().onMs!=selectedAt)return fail(__LINE__);
-    clearSelectedStation();if(callTable_->GetSelectedRow()!=wxNOT_FOUND||bandTable_->GetSelectedRow()!=wxNOT_FOUND||callSelectedTimes_.contains("K1ABC"))return fail(__LINE__);
+    const auto beforeUnselectDraft=composer_->GetValue();const auto beforeUnselectDial=station_.state().requestedDialHz;const auto beforeUnselectOffset=station_.state().offsetHz;
+    const auto beforeUnselectCalls=callActivity_.size(),beforeUnselectBand=bandActivity_.size(),beforeUnselectTranscript=transcript_.size();
+    if(!unselect_->IsEnabled()||!GetMenuBar()->IsEnabled(DeselectStation))return fail(__LINE__);
+    wxCommandEvent unselectEvent(wxEVT_BUTTON,unselect_->GetId());unselect_->GetEventHandler()->ProcessEvent(unselectEvent);
+    if(!selectedCall_.empty()||callTable_->GetSelectedRow()!=wxNOT_FOUND||bandTable_->GetSelectedRow()!=wxNOT_FOUND||callSelectedTimes_.contains("K1ABC")||unselect_->IsEnabled()||GetMenuBar()->IsEnabled(DeselectStation))return fail(__LINE__);
+    if(composer_->GetValue()!=beforeUnselectDraft||station_.state().requestedDialHz!=beforeUnselectDial||station_.state().offsetHz!=beforeUnselectOffset||callActivity_.size()!=beforeUnselectCalls||bandActivity_.size()!=beforeUnselectBand||transcript_.size()!=beforeUnselectTranscript||!callActivity_.contains("K1ABC"))return fail(__LINE__);
+    if(unselect_->GetSize()!=clearCalls_->GetSize()||unselect_->GetRect().Intersects(clearCalls_->GetRect())||clearCalls_->GetRect().GetRight()>callActivityPane_->GetClientSize().x)return fail(__LINE__);
     selectedCall_="K1ABC";configureEngine();refreshState();
     auto* queryMenu=directedMenu();bool query=false;
     for(auto* item:queryMenu->GetMenuItems())if(item->GetItemLabelText().StartsWith("SNR? -")){if(!item->IsEnabled())return fail(__LINE__);wxCommandEvent action(wxEVT_MENU,item->GetId());queryMenu->ProcessEvent(action);query=true;}
@@ -1682,7 +1708,7 @@ bool MainFrame::smokeCheck() {
     const auto transitionPrefs=engine_.messagingStatus().settings;auto transitions=transitionPrefs;transitions.pauseDuringQso=true;transitions.heartbeats=transitions.cqEnabled=true;transitions.heartbeatMinutes=5;transitions.cqMinutes=10;
     selectedCall_.clear();configureEngine();engine_.configureMessaging(transitions);selectedCall_="K1ABC";configureEngine();updateEngineStatus();
     if(!engine_.messagingStatus().heartbeatPaused||hb_->GetLabel()!="HB PAUSED"||engine_.messagingStatus().settings.cqEnabled)return fail(__LINE__);
-    selectedCall_.clear();configureEngine();updateEngineStatus();if(!engine_.messagingStatus().settings.heartbeats||engine_.messagingStatus().heartbeatPaused||engine_.messagingStatus().settings.cqEnabled)return fail(__LINE__);
+    unselectStation();if(!engine_.messagingStatus().settings.heartbeats||engine_.messagingStatus().heartbeatPaused||engine_.messagingStatus().settings.cqEnabled)return fail(__LINE__);
     engine_.configureMessaging(transitionPrefs);
 
     preferences_.transmitDirected=savedDirected;callActivity_.erase("K1ABC");bandActivity_.erase({int(Speed::Slow),1725});renderActivities();draft(wxString::FromUTF8(previousDraft));
@@ -1970,6 +1996,11 @@ bool MainFrame::smokeCheck() {
         bandActivity_[{0,1000}]=a;bandActivity_[{0,2000}]=b;callActivity_[a.from]=a;callActivity_[b.from]=b;renderActivities();
         bandTable_->SelectRow(0);p.activityAgingMinutes=p.callsignAgingMinutes=1;engine_.configureMessaging(p);renderActivities();
         if(bandRows_.size()!=1||bandRows_[0].offsetHz!=1000)return fail(__LINE__);
+        // A selected offset can have no identified callsign. It must still be
+        // deselectable, and normal aging must resume without deleting history.
+        selectedCall_.clear();refreshState();if(!unselect_->IsEnabled())return fail(__LINE__);
+        wxCommandEvent deselectMenu(wxEVT_MENU,DeselectStation);GetEventHandler()->ProcessEvent(deselectMenu);
+        if(!bandRows_.empty()||unselect_->IsEnabled()||bandActivity_.size()!=2||callActivity_.size()!=2)return fail(__LINE__);
         InboxItem inbox;inbox.from="K3ZZZ";inbox.to="W7XYZ";inbox.text="UNREAD";inbox.utcMs=now-3600000;inbox.offsetHz=2500;inbox.type="UNREAD";
         const auto id=engine_.messageStore()->put(inbox);renderActivities();
         if(callTable_->GetItemCount()<2||callTable_->GetTextValue(1,0)!="K3ZZZ"||callTable_->GetTextValue(1,4)!=wxString::FromUTF8("⚑"))return fail(__LINE__);

@@ -4,9 +4,11 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.9)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.10)
 
 ## Current update
+
+BETA 1.10 adds UNSELECT beside CLEAR in Call Activity, plus Control → Deselect Station. Deselection retains activity/history and your draft, resumes selection-paused HB, and reapplies normal aging. It fits the existing saved column width. [Selection review](docs/js8call-pro/BETA-1-PARITY-REVIEW-4.md).
 
 BETA 1.9 corrects selected-row aging, unread-inbox retention/flags, five-minute CQ indicators, activity sorting and highlight matching against current upstream. Set the Band Activity auto-clear timer in Settings → Messaging or the table's right-click menu; zero disables it, and selected rows stay visible. Existing saved sort directions are retained through a one-time format migration. [Comparison and offline checks](docs/js8call-pro/BETA-1-PARITY-REVIEW-3.md).
 

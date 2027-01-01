@@ -106,6 +106,8 @@ private:
     void compose(const wxString&,bool complete=true,bool replace=false);
     void selectBandStation(int row);
     void clearSelectedStation();
+    void unselectStation();
+    void updateSelectionControls();
     void activateSelectedStation();
     wxMenu* directedMenu();
     void composerMenu();
@@ -223,6 +225,8 @@ private:
     wxStaticText* identity_ = nullptr;
     wxStaticText* bandHeading_ = nullptr;
     wxStaticText* callsHeading_ = nullptr;
+    ConsoleButton* unselect_ = nullptr;
+    ConsoleButton* clearCalls_ = nullptr;
     wxDataViewListCtrl* bandTable_ = nullptr;
     wxDataViewListCtrl* callTable_ = nullptr;
     wxTextCtrl* receive_ = nullptr;

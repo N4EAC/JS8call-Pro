@@ -1,19 +1,10 @@
 {
   "application": "JS8call Pro",
-  "version": "0.21.5",
-  "previousVersion": "0.21.5",
-  "release": "BETA 1",
-  "revision": "v0.21.5-beta.1.9",
-  "configuration": "Release",
-  "installed": "/Applications/JS8call Pro.app",
-  "staged": "validated BETA 1.9 ZIP extracted in build workspace",
-  "rollback": "workspace-only previous Pro backup",
-  "executableSha256": "238fe7efb3df314a1cc2a1fac98e51653bfce188caa8a44c43281fce9ac99f97",
-  "strictSignatureVerified": true,
-  "settingsHashesUnchanged": true,
-  "allProfileHashesUnchanged": true,
-  "launched": false,
-  "radioConnected": false,
-  "transmitted": false,
-  "cwIdEnabled": false
+  "revision": "v0.21.5-beta.1.10",
+  "installed": false,
+  "status": "Packaged and validated; awaiting confirmation that it is safe to quit the running Pro app.",
+  "settingsFilesModified": false,
+  "otherAppsModified": false,
+  "realRadioConnectedByThisUpdate": false,
+  "transmittedByThisUpdate": false
 }

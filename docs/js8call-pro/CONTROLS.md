@@ -1,3 +1,7 @@
+# BETA 1.10 — station deselection
+
+UNSELECT is beside CLEAR under Call Activity. Control → Deselect Station and the activity right-click menu provide the same action. It removes selection without deleting callsigns, subscribed groups, inbox messages, history or draft text. It clears both activity-table selections and the selected-QSO start-time cache; normal aging and paused HB resume. UNSELECT/CLEAR use equal-width buttons within the existing Call Activity column. [Review](BETA-1-PARITY-REVIEW-4.md).
+
 # JS8call Pro BETA 1 controls comparison
 
 Reference: local upstream commit `a7ff1be0b389d287fdc56e2ea0d06962aa68127d`. Compared `mainwindow.ui`, `mainwindow.cpp`, `TransmitTextEdit.cpp`, `Configuration.cpp`, `Configuration.ui`, `widegraph.cpp` and `widegraph.ui`, including the generated [source inventories](inventory/SURFACES.md). Root upstream files are unchanged. A source inventory includes dormant and conditional code; it is not a list of missing active features.
