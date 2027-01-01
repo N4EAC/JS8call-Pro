@@ -12,7 +12,9 @@
 
 namespace js8pro {
 void applyWindowTheme(wxWindow& window, UiTheme theme) {
-    if ((dynamic_cast<Waterfall*>(&window)||dynamic_cast<AnalogVuMeter*>(&window)||dynamic_cast<InputGainKnob*>(&window))) return; // calibrated audio controls retain their dark palette
+    if (dynamic_cast<Waterfall*>(&window)) return; // Spectrum colours follow the selected signal palette.
+    if (auto* meter=dynamic_cast<AnalogVuMeter*>(&window)){meter->setTheme(theme);return;}
+    if (auto* knob=dynamic_cast<InputGainKnob*>(&window)){knob->setTheme(theme);return;}
     // One interface font; user-sized monospaced consoles and numeric readouts retain their roles.
     if(!dynamic_cast<ConsoleReadout*>(&window)&&!dynamic_cast<SlotProgress*>(&window)&&!dynamic_cast<wxDataViewListCtrl*>(&window)){
         const auto old=window.GetFont();

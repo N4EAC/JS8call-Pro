@@ -1,10 +1,10 @@
 {
-  "revision": "v0.21.5-beta.1.3",
+  "revision": "v0.21.5-beta.1.4",
   "installedLocally": true,
   "allProfileFilesByteIdentical": true,
   "settingsAndPanelWidthsPreserved": true,
   "strictSignatureVerified": true,
-  "installedExecutableSha256": "6a61cea6186fa1cab86c826cebcc3c51cfb83f673e8e0450bfda63958dee30a0",
+  "installedExecutableSha256": "fc002235f7b07912f843defb2ff4667943b883edf3b739f2c6ac8fde0e824e09",
   "rollbackBundleRetained": true,
   "launched": false,
   "radioConnected": false,

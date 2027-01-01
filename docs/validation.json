@@ -1,38 +1,61 @@
 {
-  "revision": "v0.21.5-beta.1.3",
+  "revision": "v0.21.5-beta.1.4",
+  "baseline": "v0.21.5-beta.1.3",
   "version": "0.21.5",
   "release": "BETA 1",
-  "baseline": "v0.21.5-beta.1.2",
-  "configurations": {
-    "release": {
-      "passed": 32,
-      "failed": 0,
-      "seconds": 80.78
-    },
-    "debug": {
-      "passed": 32,
-      "failed": 0,
-      "seconds": 78.3
+  "change": "VU meter and RX/TX gain controls follow selected theme",
+  "build": "optimized Release passed",
+  "nativeUiSmoke": {
+    "LIGHT": "passed",
+    "DARK": "passed",
+    "repeatedThemeSwitching": "passed",
+    "gainValuesUnchanged": "passed",
+    "controlAndPanelDimensionsUnchanged": "passed"
+  },
+  "visualInspection": {
+    "LIGHT": "passed",
+    "DARK": "passed"
+  },
+  "minimumMeterLabelContrast": {
+    "LIGHT": 5.43,
+    "DARK": 5.04
+  },
+  "backendRegressions": {
+    "rerunForThisRevision": false,
+    "reason": "Only UI theme painting and its native smoke assertions changed.",
+    "precedingRevision": {
+      "tag": "v0.21.5-beta.1.3",
+      "release": {
+        "passed": 32,
+        "failed": 0,
+        "seconds": 80.78
+      },
+      "debug": {
+        "passed": 32,
+        "failed": 0,
+        "seconds": 78.3
+      }
     }
   },
-  "finalReceiveViewContract": "passed after RF-frequency association correction",
-  "finalNativeUiSmoke": "optimized Release passed after retaining already printed conversation history",
-  "sanitizers": "Not rerun for this revision; prior 31-test results are historical, not current 32-test evidence.",
-  "containment": {
-    "externalNetworking": "blocked during regressions",
-    "realRadioConnected": false,
-    "transmitted": false,
-    "realAudioDeviceOpened": false
-  },
+  "sanitizers": "Not rerun for this theme revision; previous results are historical.",
   "preservation": {
     "cwIdInactive": true,
-    "panelWidthSettingsSchemaUnchanged": true,
+    "gainValuesUnchanged": true,
+    "controlAndPanelDimensionsUnchanged": true,
+    "profileHashesUnchangedDuringUiChecks": true,
     "allProfileFilesByteIdenticalAfterInstallation": true,
     "installedExecutableMatchesPackage": true,
     "installedAppLaunched": false
   },
-  "limitations": [
-    "Physical CAT/PTT and RF audio not tested",
-    "No Developer ID signature or notarization"
-  ]
+  "realRadioConnected": false,
+  "realAudioDeviceOpened": false,
+  "transmitted": false,
+  "sourceSha256": {
+    "pro/ui/AnalogVuMeter.h": "253a85fd67503ff1aacc29e3a2df69a08918e79f3bc19843cc6e7d4201ffd8e9",
+    "pro/ui/AnalogVuMeter.cpp": "29f06d0610ba1f1ae63d20c2bb5d83ffbabede8ce7d8d67f4be1641810115787",
+    "pro/ui/InputGainKnob.h": "8ca65b35c815625be49323d68d7ad21cd4d0cc2d976ab6d1d48836cdd48ea768",
+    "pro/ui/InputGainKnob.cpp": "de5197a2508a0a5fc71df432e40d535af94324f0029a9b4741d9d4f89fb6532e",
+    "pro/ui/Theme.cpp": "11fc246b7d7a5b457244f0ef8ce2bf696e86b1510c3792486063d36f0a4ccd93",
+    "pro/ui/MainFrame.cpp": "b3a9442ba3c5738196652ec57a2b36d92c317ebcb2546911dcc8add7a101838e"
+  }
 }

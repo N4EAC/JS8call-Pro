@@ -1,25 +1,21 @@
 # JS8call Pro BETA 1 — 0.21.5
 
-Current revision: **v0.21.5-beta.1.3**, optimized Release. Earlier source tags and releases remain available.
+Current revision: **v0.21.5-beta.1.4**, optimized Release. Earlier source tags and releases remain available.
 
-## Receive and UI corrections
+## Audio-control theme correction
 
-- Main RX follows the addressed/selected-channel routing model: traffic to the operator's full/base callsign or at the selected RF frequency enters the conversation; activity lists retain all decodes. Already displayed lines remain visible and continue on the same line as fragments arrive.
-- Channel association compares dial plus audio offset, using the existing per-submode tolerance. Another band's matching audio offset does not qualify.
-- New RX characters display in order at 180 ms intervals with intact Unicode characters. TX entry is forced uppercase; TX echoes are displayed as wire frames start.
-- Simultaneous JS8 decoding is enabled by default and its preference persists.
-- Blank CQ text falls back to the upstream CQ template; legacy CQCQCQ text is normalized.
-- The compact analog VU uses a nonlinear scale, damped red needle and clip indicator. TX meter/waterfall labels no longer include LOCAL. Existing panel dimensions and gain controls are retained.
-- Received MSG inbox command metadata retains the upstream trailing-space convention.
+The VU meter, RX/TX gain knobs and their panels now follow LIGHT/DARK selection. LIGHT uses an ivory meter face and silver knobs with dark labels/pointers; DARK uses graphite and dark metallic surfaces with pale labels/pointers. Needle, redline and clip warnings remain red, with distinct blue RX and red TX tick accents. Parent/panel backgrounds match the interface.
 
-[Receive behavior](js8call-pro/RECEIVE-VIEW.md). The [previous parity corrections](js8call-pro/BETA-1-PARITY-REVIEW.md) remain included.
+Theme changes preserve gain values, meter calibration, needle dynamics, clip hold, control dimensions and saved panel widths. The independently selected waterfall signal palette remains unchanged. [Implementation and verification](js8call-pro/THEME-AUDIO-CONTROLS.md).
 
-## Validation and preservation
+## Validation
 
-**32/32 offline regressions passed in optimized Release and Debug.** The final optimized native UI smoke test passes after the history-retention correction. The final receive-view contract also covers RF-frequency matching. Prior 31-test ASan/UBSan results are historical and were not rerun for this revision. [Validation summary](validation.json).
+The optimized Release build and isolated native UI smoke checks passed in LIGHT and DARK. Repeated theme switching verifies retained gain values and unchanged control/panel dimensions. Both captures were visually inspected. Minimum nominal meter-label contrast is 5.43:1 in LIGHT and 5.04:1 in DARK. [LIGHT preview](images/beta1-light.png) · [DARK preview](images/beta1-dark.png).
 
-Tests use contained loopback mocks/emulators and recorded/generated samples. No physical audio device or radio is used. Modem/wire encoding and audio/TCI transport remain unchanged. CW identification remains inactive. Saved panel-width keys are unchanged; installation preserves the profile without launching Pro.
+Backend tests were not rerun for this paint-only revision. The preceding `v0.21.5-beta.1.3` passed 32/32 offline regressions in Release and Debug. Previous sanitizer results are historical. [Machine-readable validation](validation.json).
 
-## Distribution limits
+## Retained behavior and distribution
 
-The download is **macOS arm64**, declared minimum **27.3**, ad-hoc signed without Developer ID signing or notarization. Physical CAT/PTT/RF audio, field endurance, other platforms and complete application parity remain unverified. Bundled dependency notices/source recipes and exact tagged Pro source accompany the app. Four JS8 speeds are provided.
+The previous receive-routing, progressive text, uppercase TX entry, CQ and messaging/telemetry parity fixes remain included. Four JS8 speeds are provided. Audio/TCI transport and modem/wire encoding are unchanged; CW identification remains inactive.
+
+The download is **macOS arm64**, declared minimum **27.3**, ad-hoc signed without Developer ID signing or notarization. Physical CAT/PTT/RF audio, other platforms, field endurance and complete application parity remain unverified. No real radio/audio device is used for this update. Exact tagged source, checksums and bundled dependency notices/source recipes accompany the app. Installation preservation is recorded in [installation.json](installation.json).

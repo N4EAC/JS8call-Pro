@@ -1714,6 +1714,18 @@ bool MainFrame::smokeCheck() {
     if (!engine_.disconnectRig().ok || !waitFor([&] { return !engine_.rigState().connected; })) return fail(__LINE__);
     rig_ = originalRig; station_.confirmDial(originalDial); configureEngine(); refreshState();
     const auto old = preferences_;
+    {
+        const auto rxGain=inputGain_->value(),txGain=txGain_->value();
+        const auto meterSize=inputMeter_->GetSize(),rxSize=inputGain_->GetSize(),txSize=txGain_->GetSize();
+        const auto bandWidth=bandWidth_,callsWidth=callsWidth_,receiveShare=receiveShare_;
+        for(const auto theme:{UiTheme::Light,UiTheme::Dark,UiTheme::Light,UiTheme::Dark}){
+            setTheme(theme);const auto background=colour(palette(theme).surface),foreground=colour(palette(theme).text);
+            for(auto* control:std::initializer_list<wxWindow*>{inputMeter_,inputGain_,txGain_})
+                if(control->GetBackgroundColour()!=background||control->GetForegroundColour()!=foreground||control->GetParent()->GetBackgroundColour()!=background)return fail(__LINE__);
+            if(inputGain_->value()!=rxGain||txGain_->value()!=txGain||audio_.inputGainDb!=rxGain||audio_.attenuationDb!=txGain)return fail(__LINE__);
+            if(inputMeter_->GetSize()!=meterSize||inputGain_->GetSize()!=rxSize||txGain_->GetSize()!=txSize||bandWidth_!=bandWidth||callsWidth_!=callsWidth||receiveShare_!=receiveShare)return fail(__LINE__);
+        }
+    }
     setTheme(UiTheme::Dark);if(!checkCommands())return fail(__LINE__); changeFont(0,2); changeFont(1,3); changeFont(2,2);
     if (receive_->GetFont().GetPointSize() != old.receivePoints+2 || composer_->GetFont().GetPointSize() != old.sendPoints+3) return fail(__LINE__);
     if (receive_->GetForegroundColour() == receive_->GetBackgroundColour()) return fail(__LINE__);
