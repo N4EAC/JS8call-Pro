@@ -49,6 +49,15 @@ def main():
     index=0
     while index<len(pending):
         original,target=pending[index];index+=1
+        if original.name=='QtNetwork' and 'QtNetwork.framework' in original.parts:
+            frame=original.parts.index('QtNetwork.framework')
+            prefix=Path(*original.parts[:frame]).parent
+            plugin=(prefix/'share/qt/plugins/tls/libqsecuretransportbackend.dylib').resolve()
+            if not plugin.is_file():raise RuntimeError('Qt native macOS TLS backend is missing; refusing to package a Pro build without HTTPS.')
+            if plugin not in copied:
+                destination=dst/'Contents/PlugIns/tls'/plugin.name
+                destination.parent.mkdir(parents=True,exist_ok=True)
+                shutil.copy2(plugin,destination);copied[plugin]=destination;pending.append((plugin,destination))
         changes=[]
         for dep in dependencies(original):
             if system(dep):continue
@@ -58,7 +67,9 @@ def main():
             relative=os.path.relpath(bundled,target.parent)
             changes.extend(['-change',dep,'@loader_path/'+relative])
         os.chmod(target,0o755)
-        if target!=exe:changes.extend(['-id','@rpath/'+str(target.relative_to(frameworkdir))])
+        if target!=exe:
+            base=frameworkdir if target.is_relative_to(frameworkdir) else dst/'Contents/PlugIns'
+            changes.extend(['-id','@rpath/'+str(target.relative_to(base))])
         if changes:run('install_name_tool',*changes,target)
         # Remove absolute Homebrew rpaths as well as rewriting actual dependencies.
         for value in rpaths(target):
@@ -71,6 +82,7 @@ def main():
     # Sign frameworks as bundles after their nested binaries.
     for frame in frameworkdir.glob('*.framework'):run('codesign','--force','--sign','-',frame)
     resources=dst/'Contents/Resources'
+    (resources/'qt.conf').write_text('[Paths]\nPlugins = PlugIns\n')
     # macOS already carries these assets in Resources. Data files under MacOS
     # acquire detached extended-attribute signatures that ordinary ZIP tools lose.
     duplicate_assets=dst/'Contents/MacOS/assets'
@@ -104,5 +116,8 @@ def main():
     if not versions:raise RuntimeError('Cannot determine the bundled minimum macOS version.')
     plist=dst/'Contents/Info.plist';info=plistlib.loads(plist.read_bytes());info['LSMinimumSystemVersion']=max(versions,key=lambda v:tuple(map(int,v.split('.'))));plist.write_bytes(plistlib.dumps(info))
     run('codesign','--force','--deep','--sign','-',dst);run('codesign','--verify','--deep','--strict',dst)
+    # This branch exits before profiles, rigs or audio initialization and makes
+    # no network request. Refuse bundles that cannot initialize HTTPS.
+    run(exe,'--check-tls')
     print(f'Bundled {len(pending)-1} non-system libraries/framework binaries in {dst}')
 if __name__=='__main__':main()

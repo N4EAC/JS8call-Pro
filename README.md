@@ -4,9 +4,11 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.10)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.11)
 
 ## Current update
+
+BETA 1.11 fixes a missing bundled HTTPS backend affecting Check Updates and other web services. Report an Issue now opens a reviewed GitHub browser draft with normal sign-in; no token is required. Long reports have an explicit copy-and-paste fallback. [Cause and validation](docs/js8call-pro/BETA-1.11-HTTPS-REPORTING.md).
 
 BETA 1.10 adds UNSELECT beside CLEAR in Call Activity, plus Control → Deselect Station. Deselection retains activity/history and your draft, resumes selection-paused HB, and reapplies normal aging. It fits the existing saved column width. [Selection review](docs/js8call-pro/BETA-1-PARITY-REVIEW-4.md).
 

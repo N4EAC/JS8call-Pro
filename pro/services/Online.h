@@ -11,6 +11,8 @@
 namespace js8pro {
 QByteArray webRequest(const QUrl&,const QByteArray& body={},const QByteArray& token={},qint64 limit=4*1024*1024,int deadlineMs=120000);
 QJsonObject issueBody(QString name,QString email,QString title,QString detail);
+struct IssueDraft {QString title,body;QUrl url;bool pasteBody=false;};
+IssueDraft issueDraft(QString name,QString email,QString title,QString detail,bool publicConsent);
 struct ProRelease {QString tag,url,assetUrl,digest; qint64 size=0;};
 std::optional<ProRelease> newerRelease(const QByteArray&,const QString& current);
 struct WeatherLocation {double latitude,longitude;QString label;};

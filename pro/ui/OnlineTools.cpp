@@ -5,6 +5,7 @@
 #include "core/Version.h"
 #include <wx/wx.h>
 #include <wx/config.h>
+#include <wx/clipbrd.h>
 #include <wx/spinctrl.h>
 #include <wx/progdlg.h>
 #include <wx/stdpaths.h>
@@ -33,12 +34,43 @@ void saveFile(const QString& path,const QByteArray& bytes){QSaveFile file(path);
 class OnlineTools::Impl {public:std::future<QString> weatherJob;std::future<QByteArray> updateJob;QString bulletin;std::int64_t nextWeather=0,nextUpdate=0;bool checked=false;};
 OnlineTools::OnlineTools():impl_(std::make_unique<Impl>()){}OnlineTools::~OnlineTools()=default;
 void OnlineTools::reportIssue(wxWindow* parent,UiTheme theme){
-    wxDialog d(parent,wxID_ANY,"Report an Issue — N4EAC/JS8call-Pro",wxDefaultPosition,wxSize(650,680),wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER);auto* layout=new wxBoxSizer(wxVERTICAL);
-    auto* name=field(d,layout,"YOUR NAME (required)");auto* email=field(d,layout,"EMAIL ADDRESS (required; published in the public issue)");auto* title=field(d,layout,"ISSUE TITLE");auto* details=field(d,layout,"WHAT HAPPENED / STEPS TO REPRODUCE",wxTE_MULTILINE);auto* token=field(d,layout,"GITHUB TOKEN — Issues: write on N4EAC/JS8call-Pro (never saved)",wxTE_PASSWORD);
-    auto* consent=new wxCheckBox(&d,wxID_ANY,"I agree to publish my name, email and report in public GitHub Issues.");layout->Add(consent,0,wxALL,12);layout->Add(new wxStaticText(&d,wxID_ANY,"Only this report and the Pro build number are sent. No logs or radio settings are attached."),0,wxALL,12);
-    auto* actions=new wxBoxSizer(wxHORIZONTAL);auto* check=new wxButton(&d,wxID_ANY,"CHECK CONNECTION");actions->Add(check,0,wxALL,6);auto* submit=new wxButton(&d,wxID_ANY,"REVIEW & SUBMIT");actions->Add(submit,0,wxALL,6);auto* cancel=new wxButton(&d,wxID_CANCEL,"CLOSE");actions->Add(cancel,0,wxALL,6);layout->Add(actions,0,wxALL,6);d.SetSizer(layout);applyWindowTheme(d,theme);d.CentreOnParent();
-    check->Bind(wxEVT_BUTTON,[&](wxCommandEvent&){try{task(&d,"Checking the public Pro repository…",[]{return webRequest(QUrl("https://api.github.com/repos/N4EAC/JS8call-Pro"));});wxMessageBox("GitHub connection succeeded.","Report an Issue",wxOK,&d);}catch(const std::exception& e){error(&d,e);}});
-    submit->Bind(wxEVT_BUTTON,[&](wxCommandEvent&){try{const auto payload=issueBody(q(name->GetValue()),q(email->GetValue()),q(title->GetValue()),q(details->GetValue()));if(!consent->GetValue()||token->GetValue().empty())throw std::runtime_error("Enter a GitHub token and accept the public-report disclosure.");wxDialog preview(&d,wxID_ANY,"Review public report",wxDefaultPosition,wxSize(620,520),wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER);auto* box=new wxBoxSizer(wxVERTICAL);box->Add(new wxTextCtrl(&preview,wxID_ANY,w(payload.value("title").toString()+"\n\n"+payload.value("body").toString()),wxDefaultPosition,wxDefaultSize,wxTE_MULTILINE|wxTE_READONLY),1,wxEXPAND|wxALL,12);box->Add(preview.CreateSeparatedButtonSizer(wxOK|wxCANCEL),0,wxEXPAND|wxALL,12);preview.SetSizer(box);preview.FindWindow(wxID_OK)->SetLabel("POST PUBLIC ISSUE");applyWindowTheme(preview,theme);if(preview.ShowModal()!=wxID_OK)return;auto credential=q(token->GetValue()).toUtf8();const auto data=QJsonDocument(payload).toJson(QJsonDocument::Compact);auto response=task(&d,"Posting the issue once…",[data,credential]{return webRequest(QUrl("https://api.github.com/repos/N4EAC/JS8call-Pro/issues"),data,credential);});credential.fill(0);token->Clear();const auto url=QJsonDocument::fromJson(response).object().value("html_url").toString();if(!url.startsWith("https://github.com/N4EAC/JS8call-Pro/issues/"))throw std::runtime_error("GitHub did not return an issue link. Check Issues before resubmitting.");wxMessageBox("Report posted:\n"+w(url),"Issue created",wxOK,&d);}catch(const std::exception& e){error(&d,e);}});d.ShowModal();token->Clear();
+    wxDialog d(parent,wxID_ANY,"Report an Issue — N4EAC/JS8call-Pro",wxDefaultPosition,wxSize(650,660),wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER);
+    auto* layout=new wxBoxSizer(wxVERTICAL);
+    auto* name=field(d,layout,"YOUR NAME (required)");
+    auto* email=field(d,layout,"EMAIL ADDRESS (required; published in the public issue)");
+    auto* title=field(d,layout,"ISSUE TITLE");
+    auto* details=field(d,layout,"WHAT HAPPENED / STEPS TO REPRODUCE",wxTE_MULTILINE);
+    auto* consent=new wxCheckBox(&d,wxID_ANY,"I agree to publish my name, email and report in public GitHub Issues.");
+    layout->Add(consent,0,wxALL,12);
+    auto* status=new wxStaticText(&d,wxID_ANY,"Review your report, then finish on GitHub in your browser. Sign in if asked.\nNo token is needed. No logs or radio settings are attached.");
+    layout->Add(status,0,wxEXPAND|wxLEFT|wxRIGHT|wxBOTTOM,12);
+    auto* actions=new wxBoxSizer(wxHORIZONTAL);
+    auto* review=new wxButton(&d,wxID_ANY,"REVIEW REPORT");actions->Add(review,0,wxALL,6);
+    actions->Add(new wxButton(&d,wxID_CANCEL,"CLOSE"),0,wxALL,6);
+    layout->Add(actions,0,wxALL,6);d.SetSizer(layout);applyWindowTheme(d,theme);d.CentreOnParent();
+    review->Bind(wxEVT_BUTTON,[&](wxCommandEvent&){try{
+        const auto report=issueDraft(q(name->GetValue()),q(email->GetValue()),q(title->GetValue()),q(details->GetValue()),consent->GetValue());
+        wxDialog preview(&d,wxID_ANY,"Review public report",wxDefaultPosition,wxSize(650,550),wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER);
+        auto* box=new wxBoxSizer(wxVERTICAL);
+        box->Add(new wxStaticText(&preview,wxID_ANY,w(report.title)),0,wxEXPAND|wxALL,12);
+        box->Add(new wxTextCtrl(&preview,wxID_ANY,w(report.body),wxDefaultPosition,wxDefaultSize,wxTE_MULTILINE|wxTE_READONLY),1,wxEXPAND|wxLEFT|wxRIGHT,12);
+        const wxString instruction=report.pasteBody?"This report is long. The next button copies the full report and opens GitHub.\nPaste it into the issue description, then click Submit new issue.":"The next button opens a filled-in draft on GitHub.\nSign in if asked, review it, then click Submit new issue to publish.";
+        box->Add(new wxStaticText(&preview,wxID_ANY,instruction),0,wxEXPAND|wxALL,12);
+        auto* buttons=new wxBoxSizer(wxHORIZONTAL);
+        auto* copy=new wxButton(&preview,wxID_ANY,"COPY REPORT");buttons->Add(copy,0,wxALL,6);
+        auto* open=new wxButton(&preview,wxID_OK,report.pasteBody?"COPY REPORT && OPEN GITHUB":"OPEN DRAFT ON GITHUB");buttons->Add(open,0,wxALL,6);
+        buttons->Add(new wxButton(&preview,wxID_CANCEL,"BACK"),0,wxALL,6);box->Add(buttons,0,wxALL,6);
+        const auto copyReport=[&]{if(!wxTheClipboard->Open())throw std::runtime_error("Cannot access the clipboard. Your report remains in this dialog.");const bool copied=wxTheClipboard->SetData(new wxTextDataObject(w(report.body)));wxTheClipboard->Close();if(!copied)throw std::runtime_error("Cannot copy the report. Your report remains in this dialog.");};
+        copy->Bind(wxEVT_BUTTON,[&](wxCommandEvent&){try{copyReport();copy->SetLabel("COPIED");}catch(const std::exception& e){error(&preview,e);}});
+        open->Bind(wxEVT_BUTTON,[&](wxCommandEvent&){try{
+            if(report.pasteBody)copyReport();
+            if(!wxLaunchDefaultBrowser(w(QString::fromLatin1(report.url.toEncoded()))))throw std::runtime_error("Cannot open your browser. Your report is retained; copy it and visit github.com/N4EAC/JS8call-Pro/issues/new.");
+            preview.EndModal(wxID_OK);
+        }catch(const std::exception& e){error(&preview,e);}});
+        preview.SetSizer(box);applyWindowTheme(preview,theme);preview.CentreOnParent();
+        if(preview.ShowModal()==wxID_OK){status->SetLabel("GitHub draft opened. Finish with Submit new issue in your browser.\nPro has not posted the issue. Your report is retained here until you close this dialog.");d.Layout();}
+    }catch(const std::exception& e){error(&d,e);}});
+    d.ShowModal();
 }
 bool OnlineTools::updates(wxWindow* parent,UiTheme theme,const std::function<bool()>& idle,const wxString& profile,const wxString& configuration){
     wxDialog d(parent,wxID_ANY,"Pro Updates",wxDefaultPosition,wxSize(570,250));auto* layout=new wxBoxSizer(wxVERTICAL);auto* config=wxConfigBase::Get(false);auto* automatic=new wxCheckBox(&d,wxID_ANY,"Check GitHub for updates daily (including BETA releases)");automatic->SetValue(config?config->ReadBool("updates/check",true):true);layout->Add(new wxStaticText(&d,wxID_ANY,JS8PRO_TITLE "\nUpdates: N4EAC/JS8call-Pro\nSettings and histories are stored outside the application."),0,wxALL,16);layout->Add(automatic,0,wxALL,16);layout->Add(d.CreateSeparatedButtonSizer(wxOK|wxCANCEL),0,wxEXPAND|wxALL,12);d.SetSizer(layout);d.FindWindow(wxID_OK)->SetLabel("CHECK NOW");applyWindowTheme(d,theme);d.CentreOnParent();const auto choice=d.ShowModal();if(config){config->Write("updates/check",automatic->GetValue());config->Flush();}if(choice!=wxID_OK)return false;

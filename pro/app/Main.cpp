@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/Version.h"
+#include "services/Online.h"
+#include <QSslSocket>
 #include "ui/MainFrame.h"
 #include "rig/LegacyRigs.h"
 #include "ui/Capture.h"
@@ -32,6 +34,8 @@ public:
         wxCmdLineParser parser(argc, argv);
         parser.AddSwitch("h", "help", "Show command line help", wxCMD_LINE_OPTION_HELP);
         parser.AddSwitch("", "version", "Show application version");
+        parser.AddSwitch("", "check-tls", "Check bundled HTTPS support without a profile or radio");
+        parser.AddSwitch("", "check-github", "Read public GitHub releases over HTTPS without a profile or radio");
         parser.AddOption("","profile-directory","Internal update relaunch profile path");
         parser.AddOption("","update-ack","Internal update startup acknowledgement");
         parser.AddOption("","user-name","Separate user profile");
@@ -55,6 +59,15 @@ public:
         const int parsed = parser.Parse();
         if (parsed != 0) { noWindow_ = true; commandCode_ = parsed == -1 ? 0 : 2; return true; }
         if (parser.Found("version")) { std::puts(JS8PRO_TITLE " (" JS8PRO_RELEASE_TAG ")"); noWindow_ = true; return true; }
+        if(parser.Found("check-tls")||parser.Found("check-github")){
+            noWindow_=true;
+            try{
+                if(!QSslSocket::supportsSsl())throw std::runtime_error("No functional TLS backend in the Pro bundle.");
+                std::puts("Pro HTTPS backend: PASS");
+                if(parser.Found("check-github")){const auto data=js8pro::webRequest(QUrl("https://api.github.com/repos/N4EAC/JS8call-Pro/releases?per_page=100"),{},{},4*1024*1024,15000);js8pro::newerRelease(data,JS8PRO_RELEASE_TAG);std::puts("Public GitHub update request and release parsing: PASS");}
+            }catch(const std::exception& e){std::fprintf(stderr,"Pro HTTPS check: %s\n",e.what());commandCode_=1;}
+            return true;
+        }
         wxString fontOptions;if(parser.Found("font-options",&fontOptions)){noWindow_=true;commandCode_=js8pro::saveFontOptions(fontOptions)?0:1;return true;}
         parser.Found("user-name",&userName_);
         parser.Found("rig-name",&rigName_);parser.Found("config",&configuration_);parser.Found("output",&output_);testMode_=parser.Found("test-mode");

@@ -1,10 +1,10 @@
 {
   "application": "JS8call Pro",
-  "revision": "v0.21.5-beta.1.10",
+  "revision": "v0.21.5-beta.1.11",
   "installed": false,
-  "status": "Packaged and validated; awaiting confirmation that it is safe to quit the running Pro app.",
-  "settingsFilesModified": false,
+  "status": "Prepared and validated; awaiting authorization for this revision. Profile settings are separate from the bundle and will be preserved during installation.",
+  "savedSettingsWritten": false,
   "otherAppsModified": false,
-  "realRadioConnectedByThisUpdate": false,
-  "transmittedByThisUpdate": false
+  "radioConnectedByWork": false,
+  "transmittedByWork": false
 }

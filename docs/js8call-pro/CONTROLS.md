@@ -1,3 +1,7 @@
+# BETA 1.11 — HTTPS and issue reporting
+
+Help → Report an Issue no longer requests a token. Review the report and open a GitHub draft; sign in normally and click Submit new issue there. The required public name/email disclosure remains. Long reports use an explicit copy-and-open action. Check Updates uses bundled native HTTPS; errors distinguish missing TLS, HTTP, rate limits and connectivity. [Details](BETA-1.11-HTTPS-REPORTING.md).
+
 # BETA 1.10 — station deselection
 
 UNSELECT is beside CLEAR under Call Activity. Control → Deselect Station and the activity right-click menu provide the same action. It removes selection without deleting callsigns, subscribed groups, inbox messages, history or draft text. It clears both activity-table selections and the selected-QSO start-time cache; normal aging and paused HB resume. UNSELECT/CLEAR use equal-width buttons within the existing Call Activity column. [Review](BETA-1-PARITY-REVIEW-4.md).

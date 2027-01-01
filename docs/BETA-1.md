@@ -1,11 +1,11 @@
 # JS8call Pro BETA 1 — 0.21.5
 
-Current revision: **v0.21.5-beta.1.10**, optimized Release.
+Current prepared revision: **v0.21.5-beta.1.11**, optimized Release.
 
-**UNSELECT** is beside CLEAR under Call Activity. Control → Deselect Station and the activity context menu provide the same action. It clears selections from both activity tables and resets the selected-QSO start cache without removing the station, draft, frequency, groups or history. Normal aging resumes immediately; selection-paused HB resumes without restarting repeat CQ. The two buttons share equal dimensions within the existing Call Activity width. [Source comparison and remaining gaps](js8call-pro/BETA-1-PARITY-REVIEW-4.md).
+The macOS package now includes its native Qt HTTPS backend, repairing Check Updates and web services. Missing TLS initialization, HTTP errors and rate limits have actionable diagnostics. Packaged TLS initialization and public GitHub release parsing passed with Homebrew access denied.
 
-**45/45 offline regressions passed in Release, Debug and ASan/UBSan**, with native UI checks passing in GRAY, LIGHT and DARK. Validation results and limits are recorded in [validation.json](validation.json). Native offline checks exercise actual button/menu/API paths, unidentified selected offsets, immediate aging, HB pause/resume, compact windows, panel restoration and themes. Test logs are under [beta1-unselect-review](js8call-pro/beta1-unselect-review/).
+Report an Issue no longer requests a token or performs an API POST. Review the report, open a filled-in GitHub draft, sign in normally if asked, then click Submit new issue on GitHub. Long reports are copied in full on the user's explicit action for pasting. The name/email public disclosure remains; Pro does not claim that opening a draft posts an issue. [Cause, behavior and limits](js8call-pro/BETA-1.11-HTTPS-REPORTING.md).
 
-Saved settings and panel-width preferences are retained. CW ID remains inactive, and modem/TCI source is unchanged. No real audio device, radio connection or RF transmission is used for validation. Installation status is recorded separately in [installation.json](installation.json).
+**45/45 regressions passed in Release, Debug and ASan/UBSan**, followed by final focused report/HTTP/update tests in each configuration. Native UI checks passed in GRAY, LIGHT and DARK. The final extracted ZIP matches the tested executable code and passes strict signature/identity/architecture/minimum-OS validation. [Validation](validation.json), [logs](js8call-pro/beta1-report-review/).
 
-Previous activity aging/sorting/highlighting fixes, opt-in weather replies, Help references, themes, profiles, reporting and update controls remain. This is macOS arm64, minimum macOS 27.3, ad-hoc signed without Developer ID/notarization. Full application/platform/field parity is not established. The review documents remaining logbook metadata and manually added-station telemetry differences.
+Panel sizing, modem/TCI and inactive CW ID are unchanged. No real audio device, radio connection, transmission, browser sign-in or issue submission was performed by validation. macOS arm64, minimum macOS 27.3, ad-hoc signed; not notarized. Source/binary deployment is separately authorized.

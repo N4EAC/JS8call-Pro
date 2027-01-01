@@ -3,6 +3,7 @@
 #include "core/Version.h"
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QSslSocket>
 #include <QEventLoop>
 #include <QTimer>
 #include <QJsonDocument>
@@ -25,15 +26,33 @@ void process(const QString& exe,const QStringList& args){QProcess p;p.start(exe,
 QByteArray webRequest(const QUrl& url,const QByteArray& body,const QByteArray& token,qint64 limit,int deadlineMs){
     const bool local=url.scheme()=="http"&&(url.host()=="127.0.0.1"||url.host()=="::1");
     if(!local&&(url.scheme()!="https"||!url.userInfo().isEmpty()))fail("HTTPS is required.");
+    if(url.scheme()=="https"&&!QSslSocket::supportsSsl())fail("HTTPS is unavailable: Pro's TLS backend could not load. Reinstall the complete Pro application bundle.");
     QNetworkAccessManager manager;QNetworkRequest request(url);request.setTransferTimeout(std::clamp(deadlineMs,1000,30000));request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);request.setRawHeader("User-Agent","JS8call-Pro/" JS8PRO_VERSION);request.setRawHeader("Accept","application/vnd.github+json");request.setRawHeader("X-GitHub-Api-Version","2026-03-10");
     if(!token.isEmpty()){if(url.host()!="api.github.com"&&!local)fail("Credentials may only be sent to GitHub.");request.setRawHeader("Authorization","Bearer "+token);request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);}
     request.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
     auto* reply=body.isEmpty()?manager.get(request):manager.post(request,body);QEventLoop loop;QTimer timeout;timeout.setSingleShot(true);QByteArray output;bool tooLarge=false;
-    QObject::connect(reply,&QIODevice::readyRead,&loop,[&]{output+=reply->readAll();if(output.size()>limit){tooLarge=true;reply->abort();}});QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);QObject::connect(&timeout,&QTimer::timeout,&loop,[&]{reply->abort();});timeout.start(std::clamp(deadlineMs,1000,120000));loop.exec();if(reply->isOpen())output+=reply->readAll();const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();const bool ok=reply->error()==QNetworkReply::NoError&&status>=200&&status<300;delete reply;if(tooLarge||output.size()>limit)fail("Service response exceeds the size limit.");if(!ok)fail("Service request failed. Check connectivity, authorization or GitHub rate limits. Issue submissions are not retried automatically.");return output;
+    QObject::connect(reply,&QIODevice::readyRead,&loop,[&]{output+=reply->readAll();if(output.size()>limit){tooLarge=true;reply->abort();}});QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);QObject::connect(&timeout,&QTimer::timeout,&loop,[&]{reply->abort();});timeout.start(std::clamp(deadlineMs,1000,120000));loop.exec();if(reply->isOpen())output+=reply->readAll();const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();const bool ok=reply->error()==QNetworkReply::NoError&&status>=200&&status<300;const auto networkError=reply->errorString();const auto remaining=reply->rawHeader("X-RateLimit-Remaining");delete reply;
+    if(tooLarge||output.size()>limit)fail("Service response exceeds the size limit.");
+    if(!ok){
+        if((status==403&&remaining=="0")||status==429)fail("Service request limit reached. Try again later.");
+        const auto message=status?QString("%1 returned HTTP %2: %3").arg(url.host()).arg(status).arg(networkError):QString("Cannot reach %1: %2").arg(url.host(),networkError);
+        throw std::runtime_error(message.toStdString());
+    }return output;
 }
 QJsonObject issueBody(QString name,QString email,QString title,QString detail){
     name=name.trimmed();email=email.trimmed();title=title.trimmed();detail=detail.trimmed();if(name.isEmpty()||name.size()>120||!QRegularExpression("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").match(email).hasMatch()||email.size()>254||title.isEmpty()||title.size()>180||detail.isEmpty()||detail.size()>40000)fail("Enter your name, a valid email, a title and issue details.");
     return {{"title",title},{"body",QString("Reporter: %1\nEmail: %2\nBuild: " JS8PRO_TITLE "\n\n%3").arg(name,email,detail)}};
+}
+IssueDraft issueDraft(QString name,QString email,QString title,QString detail,bool publicConsent){
+    if(!publicConsent)fail("Accept the public name, email and report disclosure before opening GitHub.");
+    const auto payload=issueBody(name,email,title,detail);
+    IssueDraft draft{payload.value("title").toString(),payload.value("body").toString(),QUrl("https://github.com/N4EAC/JS8call-Pro/issues/new")};
+    const auto base=draft.url.toEncoded()+"?title="+QUrl::toPercentEncoding(draft.title);
+    draft.url=QUrl::fromEncoded(base+"&body="+QUrl::toPercentEncoding(draft.body));
+    // Keep URLs conservative across browsers and sign-in redirects. Long reports
+    // are pasted in full by the user, never silently shortened.
+    if(draft.url.toEncoded().size()>6000){draft.pasteBody=true;draft.url=QUrl::fromEncoded(base);}
+    return draft;
 }
 std::optional<ProRelease> newerRelease(const QByteArray& bytes,const QString& current){
     const auto currentVersion=version(current);if(currentVersion.empty())fail("Invalid current build identity.");std::optional<ProRelease> best;QVector<int> bestVersion=currentVersion;
