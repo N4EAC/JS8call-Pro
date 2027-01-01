@@ -1,111 +1,125 @@
 {
-  "revision": "v0.21.5-beta.1.7",
-  "release": "BETA 1",
+  "revision": "v0.21.5-beta.1.8",
   "version": "0.21.5",
-  "baseline": "v0.21.5-beta.1.5",
-  "upstreamCommit": "a7ff1be0b389d287fdc56e2ea0d06962aa68127d",
+  "release": "BETA 1",
+  "baseline": "v0.21.5-beta.1.7",
   "configurations": {
     "release": {
-      "passed": 39,
+      "passed": 42,
       "failed": 0,
-      "seconds": 81.44,
-      "finalServicesPassed": 1,
+      "seconds": 78.63,
       "tests": [
         {
           "name": "aether-compatible-playback-emulator",
-          "seconds": 13.48
+          "seconds": 13.41
         },
         {
           "name": "realtime-recorded-audio",
-          "seconds": 15.24
+          "seconds": 15.18
         },
         {
           "name": "recorded-modem-parity",
-          "seconds": 7.03
+          "seconds": 8.5
         },
         {
           "name": "enhanced-decoder-contract",
-          "seconds": 10.05
-        },
-        {
-          "name": "live-tx-tune-gain",
-          "seconds": 3.78
+          "seconds": 12.02
         },
         {
           "name": "upstream-reporting-contract",
-          "seconds": 5.37
+          "seconds": 5.44
         },
         {
-          "name": "upstream-commander-contract",
-          "seconds": 4.15
+          "name": "live-tx-tune-gain",
+          "seconds": 5.08
         },
         {
           "name": "rig-cat-ptt-contract",
-          "seconds": 4.8
+          "seconds": 4.72
+        },
+        {
+          "name": "upstream-commander-contract",
+          "seconds": 4.06
+        },
+        {
+          "name": "repeated-fault-and-connection-recovery",
+          "seconds": 2.75
         },
         {
           "name": "messaging-soak-contract",
           "seconds": 2.2
         },
         {
-          "name": "repeated-fault-and-connection-recovery",
-          "seconds": 2.72
-        },
-        {
           "name": "upstream-api-contract",
-          "seconds": 1.06
+          "seconds": 1.04
         },
         {
           "name": "upstream-encoder-parity",
-          "seconds": 1.46
-        },
-        {
-          "name": "messaging-workflows",
-          "seconds": 0.32
+          "seconds": 1.57
         },
         {
           "name": "audio-message-theme-contract",
-          "seconds": 0.73
+          "seconds": 0.76
+        },
+        {
+          "name": "offline-online-features",
+          "seconds": 0.61
+        },
+        {
+          "name": "automatic-weather-query",
+          "seconds": 0.03
+        },
+        {
+          "name": "messaging-workflows",
+          "seconds": 0.36
         },
         {
           "name": "improved-dictionary-length-contract",
-          "seconds": 0.31
-        },
-        {
-          "name": "controls-settings-shortcuts-audio-permissions",
           "seconds": 0.21
         },
         {
-          "name": "upstream-transmitted-log",
-          "seconds": 0.14
+          "name": "automatic-weather-wire",
+          "seconds": 0.21
         },
         {
-          "name": "upstream-relay-stored-query",
+          "name": "controls-settings-shortcuts-audio-permissions",
+          "seconds": 0.24
+        },
+        {
+          "name": "upstream-transmitted-log",
           "seconds": 0.15
         },
         {
-          "name": "improved-dictionary-wire-contract",
-          "seconds": 0.07
+          "name": "upstream-receive-log-directed-format",
+          "seconds": 0.33
         },
         {
-          "name": "upstream-receive-log-directed-format",
-          "seconds": 0.32
+          "name": "upstream-relay-stored-query",
+          "seconds": 0.16
         },
         {
           "name": "upstream-inbox-parity",
-          "seconds": 0.14
-        },
-        {
-          "name": "upstream-receive-log-frame-format",
-          "seconds": 0.05
+          "seconds": 0.15
         },
         {
           "name": "receive-channel-address-live-text",
           "seconds": 0.13
         },
         {
+          "name": "improved-dictionary-wire-contract",
+          "seconds": 0.08
+        },
+        {
+          "name": "upstream-receive-log-frame-format",
+          "seconds": 0.05
+        },
+        {
+          "name": "automatic-weather-gates",
+          "seconds": 0.04
+        },
+        {
           "name": "upstream-dynamic-settings",
-          "seconds": 0.01
+          "seconds": 0.02
         },
         {
           "name": "upstream-heartbeat-open-buffer",
@@ -116,12 +130,20 @@
           "seconds": 0.02
         },
         {
+          "name": "upstream-receive-log-gates-recovery",
+          "seconds": 0.05
+        },
+        {
           "name": "upstream-tx-queue-order",
           "seconds": 0.02
         },
         {
           "name": "upstream-query-callsign-identity",
           "seconds": 0.02
+        },
+        {
+          "name": "upstream-import-and-band-hopping",
+          "seconds": 0.25
         },
         {
           "name": "upstream-inbox-selection",
@@ -132,8 +154,8 @@
           "seconds": 0.02
         },
         {
-          "name": "upstream-receive-log-gates-recovery",
-          "seconds": 0.04
+          "name": "station-contract",
+          "seconds": 0.01
         },
         {
           "name": "tci-tx-burst-pcm-continuity",
@@ -144,128 +166,120 @@
           "seconds": 0.0
         },
         {
-          "name": "station-contract",
-          "seconds": 0.04
-        },
-        {
           "name": "decoder-finite-confidence-contract",
           "seconds": 0.0
         },
         {
-          "name": "upstream-import-and-band-hopping",
-          "seconds": 0.23
-        },
-        {
-          "name": "offline-online-features",
-          "seconds": 0.57
-        },
-        {
           "name": "tci-network-audio-contract",
-          "seconds": 60.34
+          "seconds": 63.47
         },
         {
           "name": "audio-ptt-sequencing",
-          "seconds": 81.44
+          "seconds": 78.63
         }
-      ]
+      ],
+      "finalWeatherAndMessagingChecksPassed": 4
     },
     "debug": {
-      "passed": 39,
+      "passed": 42,
       "failed": 0,
-      "seconds": 80.27,
-      "finalServicesPassed": 1,
+      "seconds": 79.42,
       "tests": [
         {
           "name": "realtime-recorded-audio",
-          "seconds": 15.9
+          "seconds": 15.92
         },
         {
           "name": "recorded-modem-parity",
-          "seconds": 16.62
+          "seconds": 17.26
         },
         {
           "name": "enhanced-decoder-contract",
-          "seconds": 42.46
+          "seconds": 44.54
         },
         {
           "name": "aether-compatible-playback-emulator",
-          "seconds": 13.7
+          "seconds": 13.77
         },
         {
           "name": "upstream-reporting-contract",
-          "seconds": 5.49
-        },
-        {
-          "name": "live-tx-tune-gain",
-          "seconds": 3.91
+          "seconds": 5.37
         },
         {
           "name": "rig-cat-ptt-contract",
-          "seconds": 4.88
+          "seconds": 4.67
         },
         {
-          "name": "upstream-commander-contract",
-          "seconds": 4.19
+          "name": "live-tx-tune-gain",
+          "seconds": 8.34
         },
         {
           "name": "repeated-fault-and-connection-recovery",
-          "seconds": 2.82
+          "seconds": 2.87
         },
         {
-          "name": "upstream-encoder-parity",
-          "seconds": 2.74
+          "name": "upstream-commander-contract",
+          "seconds": 4.09
         },
         {
-          "name": "messaging-soak-contract",
-          "seconds": 2.2
+          "name": "tci-network-audio-contract",
+          "seconds": 58.93
         },
         {
           "name": "improved-dictionary-length-contract",
-          "seconds": 1.92
+          "seconds": 1.78
+        },
+        {
+          "name": "messaging-soak-contract",
+          "seconds": 2.24
+        },
+        {
+          "name": "upstream-encoder-parity",
+          "seconds": 2.76
         },
         {
           "name": "upstream-receive-log-directed-format",
-          "seconds": 0.42
+          "seconds": 0.47
         },
         {
-          "name": "upstream-receive-log-frame-format",
-          "seconds": 0.09
-        },
-        {
-          "name": "messaging-workflows",
-          "seconds": 0.41
+          "name": "offline-online-features",
+          "seconds": 0.6
         },
         {
           "name": "controls-settings-shortcuts-audio-permissions",
-          "seconds": 0.29
+          "seconds": 0.31
+        },
+        {
+          "name": "messaging-workflows",
+          "seconds": 0.46
         },
         {
           "name": "upstream-dynamic-settings",
-          "seconds": 0.17
+          "seconds": 0.24
         },
         {
           "name": "upstream-import-and-band-hopping",
-          "seconds": 0.28
+          "seconds": 0.37
         },
         {
-          "name": "upstream-api-contract",
-          "seconds": 1.11
+          "name": "upstream-receive-log-frame-format",
+          "seconds": 0.1
+        },
+        {
+          "name": "receive-channel-address-live-text",
+          "seconds": 0.21
         },
         {
           "name": "improved-dictionary-wire-contract",
           "seconds": 0.12
         },
         {
-          "name": "receive-channel-address-live-text",
-          "seconds": 0.17
+          "name": "upstream-relay-stored-query",
+          "seconds": 0.25
         },
         {
           "name": "upstream-receive-log-gates-recovery",
           "seconds": 0.08
-        },
-        {
-          "name": "audio-message-theme-contract",
-          "seconds": 4.36
         },
         {
           "name": "upstream-transmitted-log",
@@ -273,14 +287,18 @@
         },
         {
           "name": "upstream-cq-macros",
-          "seconds": 0.03
+          "seconds": 0.04
         },
         {
-          "name": "upstream-relay-stored-query",
-          "seconds": 0.19
+          "name": "upstream-heartbeat-open-buffer",
+          "seconds": 0.05
         },
         {
           "name": "station-contract",
+          "seconds": 0.01
+        },
+        {
+          "name": "upstream-tx-queue-order",
           "seconds": 0.04
         },
         {
@@ -288,12 +306,8 @@
           "seconds": 0.01
         },
         {
-          "name": "upstream-heartbeat-open-buffer",
-          "seconds": 0.04
-        },
-        {
-          "name": "upstream-tx-queue-order",
-          "seconds": 0.04
+          "name": "upstream-api-contract",
+          "seconds": 1.14
         },
         {
           "name": "upstream-relay-command-aliases",
@@ -317,155 +331,159 @@
         },
         {
           "name": "upstream-inbox-parity",
-          "seconds": 0.16
+          "seconds": 0.22
         },
         {
-          "name": "offline-online-features",
-          "seconds": 0.57
+          "name": "automatic-weather-query",
+          "seconds": 0.23
         },
         {
-          "name": "tci-network-audio-contract",
-          "seconds": 65.8
+          "name": "automatic-weather-gates",
+          "seconds": 0.06
+        },
+        {
+          "name": "automatic-weather-wire",
+          "seconds": 0.23
+        },
+        {
+          "name": "audio-message-theme-contract",
+          "seconds": 4.29
         },
         {
           "name": "audio-ptt-sequencing",
-          "seconds": 80.26
+          "seconds": 79.42
         }
-      ]
+      ],
+      "finalWeatherAndMessagingChecksPassed": 4
     },
     "sanitizer": {
-      "passed": 39,
+      "passed": 42,
       "failed": 0,
-      "seconds": 231.54,
-      "finalServicesPassed": 1,
+      "seconds": 254.12,
       "tests": [
         {
-          "name": "repeated-fault-and-connection-recovery",
-          "seconds": 2.54
+          "name": "audio-ptt-sequencing",
+          "seconds": 84.78
+        },
+        {
+          "name": "tci-network-audio-contract",
+          "seconds": 68.48
+        },
+        {
+          "name": "enhanced-decoder-contract",
+          "seconds": 182.78
+        },
+        {
+          "name": "realtime-recorded-audio",
+          "seconds": 18.65
+        },
+        {
+          "name": "recorded-modem-parity",
+          "seconds": 58.45
+        },
+        {
+          "name": "audio-message-theme-contract",
+          "seconds": 15.31
+        },
+        {
+          "name": "upstream-encoder-parity",
+          "seconds": 7.11
+        },
+        {
+          "name": "aether-compatible-playback-emulator",
+          "seconds": 15.51
+        },
+        {
+          "name": "upstream-reporting-contract",
+          "seconds": 6.57
+        },
+        {
+          "name": "improved-dictionary-length-contract",
+          "seconds": 5.41
+        },
+        {
+          "name": "live-tx-tune-gain",
+          "seconds": 4.16
+        },
+        {
+          "name": "rig-cat-ptt-contract",
+          "seconds": 4.63
         },
         {
           "name": "upstream-commander-contract",
           "seconds": 4.11
         },
         {
-          "name": "rig-cat-ptt-contract",
-          "seconds": 4.6
-        },
-        {
-          "name": "aether-compatible-playback-emulator",
-          "seconds": 13.82
-        },
-        {
-          "name": "audio-ptt-sequencing",
-          "seconds": 79.6
-        },
-        {
-          "name": "tci-network-audio-contract",
-          "seconds": 72.62
-        },
-        {
-          "name": "enhanced-decoder-contract",
-          "seconds": 170.06
-        },
-        {
-          "name": "realtime-recorded-audio",
-          "seconds": 17.13
-        },
-        {
-          "name": "audio-message-theme-contract",
-          "seconds": 14.82
-        },
-        {
-          "name": "upstream-encoder-parity",
-          "seconds": 6.15
-        },
-        {
-          "name": "recorded-modem-parity",
-          "seconds": 56.33
-        },
-        {
-          "name": "upstream-reporting-contract",
-          "seconds": 5.36
-        },
-        {
-          "name": "live-tx-tune-gain",
-          "seconds": 2.86
+          "name": "repeated-fault-and-connection-recovery",
+          "seconds": 4.31
         },
         {
           "name": "messaging-soak-contract",
-          "seconds": 2.22
-        },
-        {
-          "name": "upstream-receive-log-directed-format",
-          "seconds": 0.54
+          "seconds": 3.55
         },
         {
           "name": "upstream-api-contract",
-          "seconds": 1.16
+          "seconds": 2.3
         },
         {
-          "name": "messaging-workflows",
-          "seconds": 0.74
-        },
-        {
-          "name": "improved-dictionary-length-contract",
-          "seconds": 5.24
-        },
-        {
-          "name": "upstream-relay-stored-query",
-          "seconds": 0.14
-        },
-        {
-          "name": "upstream-dynamic-settings",
-          "seconds": 0.07
-        },
-        {
-          "name": "receive-channel-address-live-text",
-          "seconds": 0.19
+          "name": "upstream-receive-log-directed-format",
+          "seconds": 2.07
         },
         {
           "name": "upstream-import-and-band-hopping",
-          "seconds": 0.42
+          "seconds": 2.15
         },
         {
-          "name": "upstream-inbox-parity",
-          "seconds": 0.08
+          "name": "messaging-workflows",
+          "seconds": 2.84
         },
         {
           "name": "controls-settings-shortcuts-audio-permissions",
-          "seconds": 0.44
+          "seconds": 1.31
+        },
+        {
+          "name": "receive-channel-address-live-text",
+          "seconds": 1.21
+        },
+        {
+          "name": "upstream-relay-stored-query",
+          "seconds": 2.83
+        },
+        {
+          "name": "upstream-dynamic-settings",
+          "seconds": 1.03
+        },
+        {
+          "name": "upstream-inbox-parity",
+          "seconds": 0.98
         },
         {
           "name": "upstream-cq-macros",
-          "seconds": 0.07
-        },
-        {
-          "name": "upstream-receive-log-frame-format",
-          "seconds": 0.2
-        },
-        {
-          "name": "upstream-receive-log-gates-recovery",
-          "seconds": 0.16
-        },
-        {
-          "name": "upstream-relay-command-aliases",
-          "seconds": 0.07
-        },
-        {
-          "name": "improved-dictionary-wire-contract",
-          "seconds": 0.21
-        },
-        {
-          "name": "upstream-query-callsign-identity",
-          "seconds": 0.07
-        },
-        {
-          "name": "upstream-heartbeat-open-buffer",
           "seconds": 0.08
         },
         {
-          "name": "offline-online-features",
-          "seconds": 0.64
+          "name": "upstream-receive-log-gates-recovery",
+          "seconds": 0.54
+        },
+        {
+          "name": "upstream-receive-log-frame-format",
+          "seconds": 1.18
+        },
+        {
+          "name": "upstream-relay-command-aliases",
+          "seconds": 1.01
+        },
+        {
+          "name": "upstream-query-callsign-identity",
+          "seconds": 0.08
+        },
+        {
+          "name": "improved-dictionary-wire-contract",
+          "seconds": 1.14
+        },
+        {
+          "name": "upstream-heartbeat-open-buffer",
+          "seconds": 0.09
         },
         {
           "name": "tci-tx-burst-pcm-continuity",
@@ -477,68 +495,72 @@
         },
         {
           "name": "upstream-inbox-selection",
-          "seconds": 0.07
+          "seconds": 0.08
+        },
+        {
+          "name": "upstream-transmitted-log",
+          "seconds": 0.09
         },
         {
           "name": "station-contract",
           "seconds": 0.02
         },
         {
-          "name": "upstream-transmitted-log",
-          "seconds": 0.08
+          "name": "tci-write-priority-cancellation",
+          "seconds": 0.01
         },
         {
           "name": "decoder-finite-confidence-contract",
           "seconds": 0.01
         },
         {
-          "name": "tci-write-priority-cancellation",
-          "seconds": 0.01
+          "name": "offline-online-features",
+          "seconds": 0.69
+        },
+        {
+          "name": "automatic-weather-query",
+          "seconds": 1.03
+        },
+        {
+          "name": "automatic-weather-gates",
+          "seconds": 0.86
+        },
+        {
+          "name": "automatic-weather-wire",
+          "seconds": 0.32
         }
-      ]
-    }
-  },
-  "nativeUi": {
-    "release-ui-light.log": {
-      "passed": true
-    },
-    "release-ui-dark.log": {
-      "passed": true
-    },
-    "release-ui-gray.log": {
-      "passed": true
-    },
-    "debug-ui.log": {
-      "passed": true
-    },
-    "sanitizer-ui.log": {
-      "passed": true
-    },
-    "sanitizer-final-ui.log": {
-      "passed": true
+      ],
+      "finalWeatherAndMessagingChecksPassed": 4
     }
   },
   "preservation": {
     "cwIdInactive": true,
+    "otherAppsModified": false,
     "realRadioConnected": false,
     "realAudioDeviceOpened": false,
     "transmitted": false,
-    "otherAppsModified": false,
-    "tciTransportUnchanged": true,
-    "modemUnchanged": true,
-    "settingsHashesUnchanged": true,
+    "panelSizingCodeUnchanged": true,
+    "tciAndModemCodeUnchanged": true,
     "allProfileHashesUnchanged": true,
-    "savedPanelWidthsUnchanged": true
+    "settingsHashesUnchanged": true,
+    "panelPreferencesPreserved": true,
+    "proLeftClosed": true
   },
-  "limits": [
-    "Weather automation is draft-only; no on-air WX?/WIND? responder",
-    "Issue reports require a session-only GitHub token and explicit public-report consent",
-    "Live notifications, production self-update and physical RF not tested",
-    "macOS arm64 distribution is ad-hoc signed, not notarized"
-  ],
+  "weather": {
+    "enabledByDefault": false,
+    "optInSetting": "messaging/weatherReplies",
+    "deadlineSeconds": 15,
+    "requestLifetimeSeconds": 120,
+    "senderCooldownSeconds": 30,
+    "globalCooldownSeconds": 5,
+    "maximumOutstanding": 4,
+    "usesAutoTxConfirmationWatchdogGates": true,
+    "packedQueryAndReplyRoundtripAllFourSpeeds": true,
+    "approvalCannotExtendWeatherRequestLifetime": true
+  },
   "sourceSha256": {
     "pro/packaging/macos_bundle.py": "1755d6362ed11911e4dfe581aa678cd4949b6337cf07e62a139494c1ae174feb",
-    "pro/ui/OnlineTools.h": "9d6eb6324ca6da754c02f7594032e39680b59480598db5d74e9973e2b1b4af19",
+    "pro/ui/OnlineTools.h": "f88aa19bd41cdba7756deefd52da741ee36741d05c9793660d41dca845bb661a",
     "pro/ui/Capture.h": "0dc311ee53d557c8c33f2705a5e27cc1e5b2cecb2dc6447d8d00200238817f9b",
     "pro/ui/Theme.h": "b6bd56da3ce42de27455eb86d083a4075b959da4022bd3489ee8a7e4d4f0f8d9",
     "pro/ui/Capture.cpp": "2ce816244759bde97956f212f172f4d7a1089d39c1939313dffd99c0e0e746cb",
@@ -550,13 +572,13 @@
     "pro/ui/MessagingDialogs.cpp": "bc9444a99d8687414b7c14c63048064ec80f4a272c633ad2859af4e0d4c1f8e0",
     "pro/ui/ConsoleButton.cpp": "c26550a650f420ae2d629f11cfa80a874f1986d3b40b33c978ca2d57d86848b7",
     "pro/ui/Waterfall.cpp": "f02e25433f0d23194a75db9895f551ce394e250bceb40b6deebea604b4e88522",
-    "pro/ui/MainFrame.cpp": "32e46584f711465164a8bfa579ba66c3736a9d819d7192767adc5f7171455e4c",
+    "pro/ui/MainFrame.cpp": "6440b7543b87d749b6600338caead52211a9c4e82c06adb39ce76ef7e24e7de6",
     "pro/ui/SettingsDialog.cpp": "f84cf453ec36a8bcac6ba7dea5e072dc5801dd38aececed5f866f09af2db8c30",
     "pro/ui/Waterfall.h": "44edf93fb3fcb08f581474ac856d52ed6a6c0455412968d6c4c58edae1004194",
     "pro/ui/BrandingMac.mm": "3452455d0a74725758832f2fbab22f6d740de26243bd575e31db159cb350f5ef",
     "pro/ui/ConsoleButton.h": "f3216fde25b2dab86aedb2916ae0fbd4faebdcec1c8854f7d6993ced8f905d66",
     "pro/ui/Branding.h": "693b9e28a93d581e8ce67f9f678fcf844e09bc72184622e2db6dc4c79c78e860",
-    "pro/ui/OnlineTools.cpp": "686666e9f404a8a890d7d5fc48cdaf00f7845ff551c2dbf8d57326f25efb43fe",
+    "pro/ui/OnlineTools.cpp": "3360f3769de83e6f8135f8226ede39dee07c8b47412a5d12806d401cedb0425d",
     "pro/ui/MessagingDialogs.h": "36bd22ac3e284a9945f411020653fcadf635671b04de628baf1ad9f7f029e739",
     "pro/ui/Theme.cpp": "11fc246b7d7a5b457244f0ef8ce2bf696e86b1510c3792486063d36f0a4ccd93",
     "pro/ui/StationTools.cpp": "52974c0b2c128eb46994f53481476f27d123c1d5a477b4e649aa68c5ca2da23a",
@@ -585,7 +607,7 @@
     "pro/reporting/upstream/APRSISClient.cpp": "24623eb19087c2f90a124d88445646325f6dbc1b6f697d38a851e5124582c793",
     "pro/reporting/upstream/APRSISClient.h": "3b718940e680f96a4b1224a42c753024b0bf3724e1b6e150155ca0405e3d617a",
     "pro/reporting/upstream/PSKReporter.cpp": "c05b2930a4ce12c86075a75e4ad7c6583c14c477b4d8f373c0244ccd3024c556",
-    "pro/CMakeLists.txt": "3e1c011ea0b56dcf72d5ba3a78804e94a0ab8d827768aa1c7ac194759b4a4321",
+    "pro/CMakeLists.txt": "fc7a529e68e6d4ab70bd823ebf19a7965821c45b4db1f2837522d37da42fe393",
     "pro/.DS_Store": "8c6a30b93af1425e93ea37bdde2474f7989bb408b9210b1dd9e45795cbd4e4f8",
     "pro/core/Frequency.h": "d65d3a6f082ffbaf3f9a11aed2c19386e3f95e0ab9de2c5180b666b669f6148a",
     "pro/core/Profiles.h": "34d3fadd804a53ce05ae24f5c197a49c04f21c21f60564ed919260e186d3bef5",
@@ -605,6 +627,7 @@
     "pro/core/SlotTiming.h": "2f70177ed2077b0601660f23d49eda575c19869ad7af7ce8e6c4c574487b21cf",
     "pro/core/SlotTiming.cpp": "851243fcb1f12bad60a9e8f6377d5ecb805a86a13a41497cd7af08e8a4bb7ecd",
     "pro/core/PackedSpectrum.h": "f7dc13105214614f1f92b5113e98805869a5d4d590cedb8388f4857a61efd459",
+    "pro/core/HelpReferences.h": "380bbf23324acbe22b78af2dcfd5e47b18684bf1a9ea37650a4240a438463b99",
     "pro/core/Keyboard.cpp": "bed8c52cfb3736f27b7cc45444098fd59dad60ea9af9d02bea399385fc3791cf",
     "pro/core/ReceiveView.h": "5f1276865413219a57110fc201117527a6392f0c309664d2a26823ac01964b0b",
     "pro/core/BandHopping.h": "52dd13cc67c4ea6ec7d1a6e65e7b9c59e9e3bbd0466eeaad9896e9e50f5e8484",
@@ -622,6 +645,7 @@
     "pro/network/Api.cpp": "ec18162f65432439c4a6c48f9c65e58b5b9c528ffacfca1ca19891a43768073c",
     "pro/network/Api.h": "9b840fdfeb30a99ff5fb987cc0c696a26e4caa39e14f9b40937c4e4d65ec7110",
     "pro/tests/ReceiveViewTests.cpp": "a157fe4a49dd0325cf897df149dbfd3e54cb542b2c7a8ab7da09d196dec86f72",
+    "pro/tests/WeatherReplyTests.cpp": "970ddf0fbbcf26a39c6c1956cd6cf2c4b3d7ec53ab391bd7c01d7381693260c1",
     "pro/tests/ReceiveLogTests.cpp": "6f6e735e9008409271fa190093bf444db92b9bb53f1b07e383de91764beef81c",
     "pro/tests/RecoveryTests.cpp": "3a142b2e1cbe16d76bcd9f700b96d0b68246930bfff5c68f14e64bb478e7776d",
     "pro/tests/RigTests.cpp": "b98a26a14a4cdaeb863d2c7efe7eb579fd93944aad4aad79fe115ef94b295f7a",
@@ -683,7 +707,7 @@
     "pro/tests/decoder_eval/improved/JS8_Mode/decoder_aided_redemod.h": "e46a85fce94fef128a6bb564174164ce073f1a7e1e400697600347cacd594a7f",
     "pro/tests/decoder_eval/improved/JS8_Mode/bp_math.h": "1cb9c3a0b290d15820fc3e6fd32f11b5db51e449c521b40d23a187529438f92c",
     "pro/tests/decoder_eval/improved/JS8_Include/commons.h": "99385a0965aa9de9c218a860b2a7e32b5e2ec6ea22db4cebe8530a67c0c89e3c",
-    "pro/README.md": "bfd1bac0e104cff5c5c206d6ae7fb2bae25cd4d8868ed25f038e11c420166515",
+    "pro/README.md": "3fdcb4bde67e447f54fd864924170004f6d2cc4981abced976329cf4d757f094",
     "pro/audio/Notification.h": "4e158211e7ecc1c8a6a99bfe17aa044b36bcf54fb4fed129c79ad660d9ee244e",
     "pro/audio/Permission.cpp": "8c2e2e859669a2e6388671c737aa36e098cabc77844a90586b575f23aac225ba",
     "pro/audio/PermissionMac.mm": "b7364c785f8252781b0b9a3396d83187469ee24c0b5e41d1591dfc2341ad2dce",
@@ -750,30 +774,45 @@
     "pro/engine/Dsp.cpp": "5e4e5a0904d741294279002f26e02b90c87d37cfcc29e3aa6c0f01931ddd6311",
     "pro/engine/PROVENANCE.md": "43931950987654a8d97b24ae4fe287c60024ae5f223ec742c14c36b1a1219930",
     "pro/engine/Codec.h": "e3997f0a9c7ee992c7e35fb5a882efe49a43a34bac23c745e8672b9ec18814a3",
-    "pro/engine/RadioEngine.cpp": "d69d73692c48b3f517bb18b2d94c73b6e3de0e07293a8bd93863572caaf065c9",
+    "pro/engine/RadioEngine.cpp": "94970b0de63647eed950d36e0880b17fdacbdb736c919ae719679434864d631b",
     "pro/engine/Dsp.h": "016e5ccf63d69e71f96646045fcd0a686fdd75ea46a12cc50fe8b048ce89494c",
     "pro/engine/MessageEngine.h": "46cc129e68c6f902ea5774d76bb5f62a960cb412c2340369199ee4b630ba065a",
     "pro/engine/Codec.cpp": "1d6f371d4f910e32d2e44ff26dbc4d5830235ad96eedc5521129b00b27f9db09",
-    "pro/messaging/Messaging.h": "f63c839d3fc357236854316b477fd3b74f8246f0920f8ed781785b6c332c7618",
+    "pro/messaging/WeatherQuery.h": "df0da59ad170f8518be1adfa6bdac94de37c791b9053c0fc0628127ae1f194f4",
+    "pro/messaging/Messaging.h": "d6265a0be81d2ee9c6a4202084394ee885fec529395b92b65d8c08eb0d4b1548",
     "pro/messaging/Store.cpp": "3e1d58b57f024a4e860da0538b0aaf5114a97ab3f85477274a6c09fe630962b9",
     "pro/messaging/Store.h": "c03e0f1db5f29653a893ac839ce18735cc05f2ca227e07c584160bf9a95cd9a5",
-    "pro/messaging/Messaging.cpp": "3a1372703e92174a40b614f33379f60a025c9150cf2cb06aa7dc45671821adbd",
-    "pro/services/Online.cpp": "9e6b13830139afbc7f764587f802ec4a8e5f17e568ce1cd73194531e5480b7a7",
-    "pro/services/Online.h": "76b5420d3bf360f38f4e58813626ff00c8d61b6a1c29d92c65991c2b46623ce5",
+    "pro/messaging/Messaging.cpp": "04a1c9c6522f070d19b76927907adaa0821b5143096ece7528df568fc0339c1b",
+    "pro/services/Online.cpp": "0460976806e0e6c77c4ff3155f3af07dfaae19114fe26bd1f1fa1be54fb35fff",
+    "pro/services/Online.h": "8eac2b183c6e6e480384b44b0689bedea610debc2f1f43ffb22162d75f5393cb",
     "pro/session/Session.h": "f1c1277e06e0b80103611d548eb6ae7e713227e156ab463c5c969802c35bbfb5",
     "pro/session/Session.cpp": "b9f7a778c44db6819b6999585997942840f7c093f32e975d08e3e14f4b3d81bc"
   },
-  "initialSanitizerAttempt": {
-    "passed": 34,
-    "failed": 5,
-    "supersededByCompletePassingRun": true,
-    "hostSleepSeconds": 931,
-    "evidence": "macOS power log: Maintenance Sleep 2027-01-01 02:11:22 -0500; wake 02:26:53 -0500",
-    "rerun": "Temporary caffeinate idle-sleep assertion, parallelism 2; no persistent power settings changed"
+  "nativeUi": {
+    "release-ui.log": {
+      "passed": true
+    },
+    "sanitizer-ui.log": {
+      "passed": true
+    },
+    "release-final-ui.log": {
+      "passed": true
+    },
+    "sanitizer-final-ui.log": {
+      "passed": true
+    }
   },
   "portableBundle": {
-    "identitySignatureArchitectureAndMinimumMacOsPassed": true,
-    "minimumMacOs": "27.3",
-    "testedAndPackagedCodeMatches": true
-  }
+    "signatureVerified": true,
+    "testedAndPackagedCodeMatches": true,
+    "textSectionSha256": "d9c866707af9f09964814165687200822ae7031482789e261c1cf5e6b9a42150",
+    "ghostNetPdfSha256": "35d16261a3bff6790710bdaa5d864ad5d90e03d018957bcce158968a822ae00f",
+    "githubPdfBytesVerified": true,
+    "pdfUrl": "https://github.com/N4EAC/JS8call-Pro/blob/main/docs/ghostnet_version_1.5.pdf"
+  },
+  "limits": [
+    "Forecast responses tested with injected offline fixtures, not live weather or RF",
+    "Mac arm64 distribution, ad-hoc signed, not notarized",
+    "Windows/Linux and physical radio acceptance not tested"
+  ]
 }

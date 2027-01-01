@@ -1,0 +1,13 @@
+Test project $WORKSPACE/pro/build-sanitize
+    Start  1: automatic-weather-query
+1/4 Test  #1: automatic-weather-query ..........   Passed    0.08 sec
+    Start  2: automatic-weather-gates
+2/4 Test  #2: automatic-weather-gates ..........   Passed    0.12 sec
+    Start  3: automatic-weather-wire
+3/4 Test  #3: automatic-weather-wire ...........   Passed    0.30 sec
+    Start 16: messaging-workflows
+4/4 Test #16: messaging-workflows ..............   Passed    1.61 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   2.11 sec

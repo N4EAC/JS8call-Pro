@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "engine/RadioEngine.h"
+#include "services/Online.h"
+#include <future>
 #include "audio/OutputGain.h"
 #include "audio/Permission.h"
 #include "tci/TciClient.h"
@@ -89,6 +91,7 @@ struct Transmission {
     std::uint64_t messageId=0,automaticId=0;
     std::string text;
     std::string sourceText;
+    bool weatherReply=false;
 };
 }
 
@@ -194,7 +197,7 @@ public:
         }
         if(state.ptt||state.transmitActive)return {false,"Radio PTT is already active."};return {true,"Transmitter ready."};
     }
-    Result enqueue(const EngineConfiguration& configuration,const std::string& original,bool tune=false,std::uint64_t automatic=0) {
+    Result enqueue(const EngineConfiguration& configuration,const std::string& original,bool tune=false,std::uint64_t automatic=0,bool weatherReply=false) {
         auto cfg=configuration;
         {std::lock_guard lock(transmitMutex);if(!automatic&&preparedId&&normalizedTransmitText(wireText(original))==normalizedTransmitText(preparedText)&&preparedOffset>=0)cfg.station.offsetHz=preparedOffset;}
         const auto generation=transmitGeneration.load();const auto text=normalizedTransmitText(wireText(messaging.expand(original,messageContext(cfg),nowMs(),false)));
@@ -206,7 +209,7 @@ public:
         { std::lock_guard lock(transmitMutex);
             if(generation!=transmitGeneration||!transmissions.empty()||outputActive||status().framesRemaining)return {false,"A transmission is already active or was cancelled."};
             if(!automatic&&preparedId&&normalizedTransmitText(wireText(original))==normalizedTransmitText(preparedText)){automatic=preparedId;preparedId=0;preparedText.clear();}
-            transmissions.push_back({std::move(frames),cfg,generation,rig.transmitToken(),tune,id,automatic,text,original});
+            transmissions.push_back({std::move(frames),cfg,generation,rig.transmitToken(),tune,id,automatic,text,original,weatherReply});
             updateStatus([&](auto& s) { s.framesRemaining=count;s.tuning=tune;s.messageEnded=false;s.message=tune ? "Tuning queued" : "Message queued for the next JS8 cycle"; });
             if(!tune)event(TransmitEvent{id,text,"Queued",nowMs(),cfg.station.offsetHz,0,count,cfg.station.speed,automatic!=0});
         }
@@ -222,13 +225,19 @@ public:
         }catch(...){}
     }
     void automationLoop(std::stop_token stop) {
+        std::future<std::string> weather;std::optional<WeatherReplyRequest> weatherRequest;
         while(!stop.stop_requested()) {
             try {
                 const auto cfg=config();auto context=messageContext(cfg);
+                if(weather.valid()&&weather.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+                    try{const auto text=weather.get();messaging.completeWeatherRequest(*weatherRequest,text,context,nowMs());}
+                    catch(const std::exception& e){messaging.completeWeatherRequest(*weatherRequest,{},context,nowMs());updateStatus([&](auto& s){s.message=std::string("Weather reply: ")+e.what();});}weatherRequest.reset();
+                }
+                if(!weather.valid())if(auto request=messaging.takeWeatherRequest(context,nowMs())){weatherRequest=*request;const auto query=request->query;weather=std::async(std::launch::async,[query]{return fetchWeatherReply(query);});}
                 if(auto request=messaging.next(context,nowMs())) {
                     auto outgoing=cfg;if(request->offsetHz>=0)outgoing.station.offsetHz=request->offsetHz;
                     try {
-                        const auto result=enqueue(outgoing,request->text,false,request->id);
+                        const auto result=enqueue(outgoing,request->text,false,request->id,request->weatherGeneration!=0);
                         if(!result.ok)messaging.defer(request->id,nowMs());
                     } catch(...) {
                         messaging.defer(request->id,nowMs());
@@ -461,8 +470,8 @@ public:
               if(active.allowed){const auto commands=commandCatalog();for(const auto& f:tx.frames){const auto unpacked=unpackFrame({0,0,0,1500,f.packed,f.bits,1.0f,int(tx.configuration.station.speed)});if(unpacked.directed.size()>2)for(const auto& c:commands)if(c.token==unpacked.directed[2]&&c.buffered)active.allowed=false;}}
             }
             std::unique_ptr<TransmitAudio> stream;
-            const auto cancelled = [&] { return stop.stop_requested() || tx.generation != transmitGeneration || tx.rigToken != rig.transmitToken(); };
             bool completed = false, rigPrepared = false,started=false,lifecycleOpen=false,lifecycleEnded=false;
+            const auto cancelled = [&] { return stop.stop_requested() || tx.generation != transmitGeneration || tx.rigToken != rig.transmitToken() || (tx.weatherReply&&!messaging.weatherTransmissionValid(tx.automaticId,messageContext(config()),nowMs(),started)); };
             const auto endMessage=[&]{if(lifecycleOpen){lifecycleOpen=false;lifecycleEnded=true;updateStatus([](auto& s){s.messageEnded=true;});event(TransmitLifecycleEvent{tx.messageId,false,nowMs()});}};
             std::vector<std::string> audioReports;
             int sentFrames=0;std::int64_t startedUtc=nowMs();std::string displayText;

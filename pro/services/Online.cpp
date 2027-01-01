@@ -15,20 +15,21 @@
 #include <QVersionNumber>
 #include <QSysInfo>
 #include <cmath>
+#include <algorithm>
 #include <stdexcept>
 namespace js8pro {
 namespace {void fail(const char* text){throw std::runtime_error(text);}QJsonDocument json(const QByteArray& data){QJsonParseError error;auto out=QJsonDocument::fromJson(data,&error);if(error.error!=QJsonParseError::NoError)fail("Invalid service response.");return out;}
 QVector<int> version(const QString& tag){const auto m=QRegularExpression("^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+)(?:\\.(\\d+))?)?$").match(tag);if(!m.hasMatch())return {};return {m.captured(1).toInt(),m.captured(2).toInt(),m.captured(3).toInt(),m.captured(4).isEmpty()?1000000:m.captured(4).toInt(),m.captured(5).toInt()};}
 void process(const QString& exe,const QStringList& args){QProcess p;p.start(exe,args);if(!p.waitForStarted(5000)||!p.waitForFinished(120000)||p.exitStatus()!=QProcess::NormalExit||p.exitCode()!=0)fail("Update archive or app validation failed.");}
 }
-QByteArray webRequest(const QUrl& url,const QByteArray& body,const QByteArray& token,qint64 limit){
+QByteArray webRequest(const QUrl& url,const QByteArray& body,const QByteArray& token,qint64 limit,int deadlineMs){
     const bool local=url.scheme()=="http"&&(url.host()=="127.0.0.1"||url.host()=="::1");
     if(!local&&(url.scheme()!="https"||!url.userInfo().isEmpty()))fail("HTTPS is required.");
-    QNetworkAccessManager manager;QNetworkRequest request(url);request.setTransferTimeout(30000);request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);request.setRawHeader("User-Agent","JS8call-Pro/" JS8PRO_VERSION);request.setRawHeader("Accept","application/vnd.github+json");request.setRawHeader("X-GitHub-Api-Version","2026-03-10");
+    QNetworkAccessManager manager;QNetworkRequest request(url);request.setTransferTimeout(std::clamp(deadlineMs,1000,30000));request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);request.setRawHeader("User-Agent","JS8call-Pro/" JS8PRO_VERSION);request.setRawHeader("Accept","application/vnd.github+json");request.setRawHeader("X-GitHub-Api-Version","2026-03-10");
     if(!token.isEmpty()){if(url.host()!="api.github.com"&&!local)fail("Credentials may only be sent to GitHub.");request.setRawHeader("Authorization","Bearer "+token);request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);}
     request.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
     auto* reply=body.isEmpty()?manager.get(request):manager.post(request,body);QEventLoop loop;QTimer timeout;timeout.setSingleShot(true);QByteArray output;bool tooLarge=false;
-    QObject::connect(reply,&QIODevice::readyRead,&loop,[&]{output+=reply->readAll();if(output.size()>limit){tooLarge=true;reply->abort();}});QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);QObject::connect(&timeout,&QTimer::timeout,&loop,[&]{reply->abort();});timeout.start(120000);loop.exec();if(reply->isOpen())output+=reply->readAll();const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();const bool ok=reply->error()==QNetworkReply::NoError&&status>=200&&status<300;delete reply;if(tooLarge||output.size()>limit)fail("Service response exceeds the size limit.");if(!ok)fail("Service request failed. Check connectivity, authorization or GitHub rate limits. Issue submissions are not retried automatically.");return output;
+    QObject::connect(reply,&QIODevice::readyRead,&loop,[&]{output+=reply->readAll();if(output.size()>limit){tooLarge=true;reply->abort();}});QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);QObject::connect(&timeout,&QTimer::timeout,&loop,[&]{reply->abort();});timeout.start(std::clamp(deadlineMs,1000,120000));loop.exec();if(reply->isOpen())output+=reply->readAll();const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();const bool ok=reply->error()==QNetworkReply::NoError&&status>=200&&status<300;delete reply;if(tooLarge||output.size()>limit)fail("Service response exceeds the size limit.");if(!ok)fail("Service request failed. Check connectivity, authorization or GitHub rate limits. Issue submissions are not retried automatically.");return output;
 }
 QJsonObject issueBody(QString name,QString email,QString title,QString detail){
     name=name.trimmed();email=email.trimmed();title=title.trimmed();detail=detail.trimmed();if(name.isEmpty()||name.size()>120||!QRegularExpression("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").match(email).hasMatch()||email.size()>254||title.isEmpty()||title.size()>180||detail.isEmpty()||detail.size()>40000)fail("Enter your name, a valid email, a title and issue details.");
@@ -45,6 +46,17 @@ WeatherLocation weatherLocation(QString input){
     input=input.trimmed().toUpper();const auto grid=QRegularExpression("^[A-R]{2}[0-9]{2}(?:[A-X]{2}(?:[0-9]{2})?)?$").match(input);
     if(grid.hasMatch()){double lon=(input[0].unicode()-'A')*20-180+(input[2].unicode()-'0')*2,lat=(input[1].unicode()-'A')*10-90+input[3].unicode()-'0';double w=2,h=1;if(input.size()>=6){w/=24;h/=24;lon+=(input[4].unicode()-'A')*w;lat+=(input[5].unicode()-'A')*h;}if(input.size()==8){w/=10;h/=10;lon+=(input[6].unicode()-'0')*w;lat+=(input[7].unicode()-'0')*h;}return {lat+h/2,lon+w/2,input};}
     const auto parts=input.split(',');bool a=false,b=false;const double lat=parts.value(0).toDouble(&a),lon=parts.value(1).toDouble(&b);if(parts.size()!=2||!a||!b||!std::isfinite(lat)||!std::isfinite(lon)||lat< -90||lat>90||lon< -180||lon>180)fail("Enter a Maidenhead grid (4, 6 or 8 characters) or latitude,longitude.");return {lat,lon,input};
+}
+std::optional<WeatherQuery> parseWeatherQuery(const std::string& text,const std::string& defaultGrid){
+    const auto tokens=QString::fromStdString(text).trimmed().toUpper().split(QRegularExpression("\\s+"),Qt::SkipEmptyParts);
+    if(tokens.empty()||(tokens[0]!="WX?"&&tokens[0]!="WIND?")||tokens.size()>3)return {};
+    WeatherQuery query;query.windOnly=tokens[0]=="WIND?";QString location=QString::fromStdString(defaultGrid);QString day;
+    if(tokens.size()>1){if(tokens.size()==2&&QRegularExpression("^[0-5]$").match(tokens[1]).hasMatch())day=tokens[1];else location=tokens[1];}if(tokens.size()==3)day=tokens[2];
+    if(!day.isEmpty()){if(!QRegularExpression("^[0-5]$").match(day).hasMatch())return {};query.day=day.toInt();}
+    try{query.location=weatherLocation(location).label.toStdString();}catch(...){return {};}return query;
+}
+std::string fetchWeatherReply(const WeatherQuery& query,const std::function<QByteArray(const QUrl&)>& fetch){
+    const auto location=weatherLocation(QString::fromStdString(query.location));return weatherBulletin(fetch?fetch(weatherUrl(location)):webRequest(weatherUrl(location),{},{},1024*1024,15000),location,query.day,query.windOnly).toStdString();
 }
 QUrl weatherUrl(const WeatherLocation& l){return QUrl(QString("https://api.open-meteo.com/v1/forecast?latitude=%1&longitude=%2&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant,weather_code&timezone=UTC&forecast_days=6&wind_speed_unit=kmh").arg(l.latitude,0,'f',6).arg(l.longitude,0,'f',6));}
 QString weatherBulletin(const QByteArray& bytes,const WeatherLocation& location,int day,bool windOnly){

@@ -48,7 +48,7 @@ std::vector<std::string> subscribedGroups(const MessagingSettings& settings){
     std::vector<std::string> result;if(!settings.avoidAllcall)result.push_back("@ALLCALL");result.insert(result.end(),unique.begin(),unique.end());return result;
 }
 MessagingService::MessagingService(unsigned seed):store_(std::make_shared<MessageStore>()),random_(seed) {}
-void MessagingService::open(const std::string& path) { auto store=std::make_shared<MessageStore>(path);std::lock_guard lock(mutex_);store_=std::move(store);pending_.clear();inFlight_.clear();seen_.clear();receiving_.clear();directedReceiving_.clear();heard_.clear();heardBands_.clear();allcallReplied_.clear();allcallOrder_.clear();allcallCost_=0;bandActivity_.clear();directedOffsets_.clear();directedOrder_.clear(); }
+void MessagingService::open(const std::string& path) { auto store=std::make_shared<MessageStore>(path);std::lock_guard lock(mutex_);store_=std::move(store);cancelWeather();pending_.clear();inFlight_.clear();seen_.clear();receiving_.clear();directedReceiving_.clear();heard_.clear();heardBands_.clear();allcallReplied_.clear();allcallOrder_.clear();allcallCost_=0;bandActivity_.clear();directedOffsets_.clear();directedOrder_.clear(); }
 std::shared_ptr<MessageStore> MessagingService::store() const { std::lock_guard lock(mutex_);return store_; }
 MessagingSettings MessagingService::settings() const { std::lock_guard lock(mutex_);return settings_; }
 bool MessagingService::recentlyRepliedAllcall(const std::string& call,std::int64_t now) {
@@ -72,6 +72,7 @@ std::int64_t MessagingService::schedule(std::int64_t now,int minutes,Speed speed
 }
 void MessagingService::updateContext(const MessagingContext& c,std::int64_t now) {
     std::lock_guard lock(mutex_);
+    if(!c.armed||!c.monitoring||c.replay)cancelWeather();
     if(driftMs_!=c.station.driftMs||timingSpeed_!=c.station.speed) {
         driftMs_=c.station.driftMs;timingSpeed_=c.station.speed;resetTimers(c.station.speed,now);
     }
@@ -105,6 +106,7 @@ void MessagingService::configure(const MessagingSettings& prefs,std::int64_t now
     std::lock_guard lock(mutex_);if(cancelPausedHeartbeat||(settings_.heartbeatNetworking&&!prefs.heartbeatNetworking))heartbeatPaused_=false;const bool restorePaused=!prefs.pauseDuringQso&&heartbeatPaused_;const bool hbChanged=prefs.heartbeats!=settings_.heartbeats||prefs.heartbeatMinutes!=settings_.heartbeatMinutes||restorePaused;
     const bool cqChanged=prefs.cqMinutes!=settings_.cqMinutes||prefs.cqEnabled!=settings_.cqEnabled;
     if(prefs.confirmation&&!settings_.confirmation)for(auto& p:pending_)if(!p.manual){p.approved=false;p.approvalDeadlineMs=now+90000;p.expiresMs=now+120000;}
+    if(settings_.weatherReplies!=prefs.weatherReplies||settings_.autoReply!=prefs.autoReply)cancelWeather();
     settings_=prefs;if(restorePaused){heartbeatPaused_=false;settings_.heartbeats=true;}
     for(auto* list:{&settings_.groups,&settings_.allow,&settings_.block,&settings_.heartbeatBlock}) for(auto& value:*list)value=upper(trim(value));
     if(hbChanged)nextHeartbeat_=settings_.heartbeats ? schedule(now,prefs.heartbeatMinutes,speed) : 0;
@@ -123,7 +125,7 @@ void MessagingService::queue(std::string text,std::string reason,const Messaging
 }
 void MessagingService::resetTimers(Speed speed,std::int64_t now,bool heartbeat){std::lock_guard lock(mutex_);if(heartbeat)nextHeartbeat_=settings_.heartbeats?schedule(now,settings_.heartbeatMinutes,speed):0;nextCq_=settings_.cqEnabled?schedule(now,settings_.cqMinutes,speed):0;}
 void MessagingService::changeDial(std::int64_t oldDial,std::int64_t newDial){
-    std::lock_guard lock(mutex_);pending_.clear();inFlight_.clear();receiving_.clear();directedReceiving_.clear();bandActivity_.clear();directedOffsets_.clear();directedOrder_.clear();
+    std::lock_guard lock(mutex_);cancelWeather();pending_.clear();inFlight_.clear();receiving_.clear();directedReceiving_.clear();bandActivity_.clear();directedOffsets_.clear();directedOrder_.clear();
     const auto before=bandForFrequency(oldDial),after=bandForFrequency(newDial);
     if(before!=after){heardBands_[before]=std::move(heard_);const auto found=heardBands_.find(after);heard_=found==heardBands_.end()?std::map<std::string,Activity>{}:found->second;}
     for(auto& [call,a]:heard_){a.offsetHz-=newDial-(a.dialHz?a.dialHz:oldDial);a.dialHz=newDial;}
@@ -156,7 +158,7 @@ void MessagingService::receiveDirectedLog(const Activity& a,const MessagingConte
     if(settings_.writeLogs)store_->logDirected(*a.directedLog,now+c.station.driftMs,c.station.requestedDialHz,c.station.offsetHz,c.eot);
 }
 void MessagingService::receive(const Activity& a,const MessagingContext& c,std::int64_t now) {
-    if(a.replay)return;std::lock_guard lock(mutex_);
+    if(a.replay||c.replay)return;std::lock_guard lock(mutex_);
     const auto mine=upper(c.station.settings.callsign);
     std::erase_if(directedReceiving_,[&](const auto& item){return item.second<=now;});
     if(a.missingFrame){receiving_.erase(a.messageId);directedReceiving_.erase(a.messageId);return;}
@@ -189,7 +191,39 @@ void MessagingService::receive(const Activity& a,const MessagingContext& c,std::
     if(!lastUser_)lastUser_=now;
     if(settings_.watchdogMinutes&&now-lastUser_>=settings_.watchdogMinutes*60000LL)watchdog_=true;
     if(watchdog_)return;
+    if(settings_.weatherReplies&&settings_.autoReply&&toMe&&a.command==" ")if(auto query=parseWeatherQuery(a.payload,c.station.settings.grid)){
+        if(!weatherReady(c,now,a.from)||weatherRequests_.size()>=4||(lastWeather_&&now-lastWeather_<5000))return;
+        const auto sender=baseCall(a.from);if(const auto i=weatherSenders_.find(sender);i!=weatherSenders_.end()&&now-i->second<30000)return;
+        std::erase_if(weatherSenders_,[&](const auto& entry){return now-entry.second>=30000;});weatherSenders_[sender]=now;lastWeather_=now;
+        WeatherReplyRequest request{nextId_++,weatherGeneration_,*query,a.from,c.station.settings.callsign,c.station.requestedDialHz,now+120000};weatherRequests_[request.id]=std::move(request);return;
+    }
     command(a,c,now);
+}
+void MessagingService::cancelWeather(){++weatherGeneration_;weatherRequests_.clear();weatherStarted_.clear();std::erase_if(pending_,[](const auto& p){return p.reason=="Weather WX"||p.reason=="Weather WIND";});}
+bool MessagingService::weatherReady(const MessagingContext& c,std::int64_t now,const std::string& sender) const {
+    return settings_.weatherReplies&&settings_.autoReply&&c.armed&&c.monitoring&&c.radioReady&&!c.replay&&!c.busy&&!watchdog_&&
+        (!settings_.watchdogMinutes||!lastUser_||now-lastUser_<settings_.watchdogMinutes*60000LL)&&c.station.draft.empty()&&receiving_.empty()&&inFlight_.empty()&&validCallsign(c.station.settings.callsign)&&!c.station.settings.grid.empty()&&
+        (sender.empty()||((settings_.allow.empty()||contains(settings_.allow,sender))&&!contains(settings_.block,sender)));
+}
+std::optional<WeatherReplyRequest> MessagingService::takeWeatherRequest(const MessagingContext& c,std::int64_t now){
+    std::lock_guard lock(mutex_);std::erase_if(weatherRequests_,[&](const auto& e){const auto& r=e.second;return r.expiresMs<=now||r.generation!=weatherGeneration_||r.stationCall!=c.station.settings.callsign||r.dialHz!=c.station.requestedDialHz;});
+    std::erase_if(weatherStarted_,[&](auto id){return !weatherRequests_.contains(id);});
+    for(const auto& [id,r]:weatherRequests_)if(!weatherStarted_.contains(id)&&weatherReady(c,now,r.sender)){weatherStarted_.insert(id);return r;}return {};
+}
+bool MessagingService::completeWeatherRequest(const WeatherReplyRequest& r,const std::string& bulletin,const MessagingContext& c,std::int64_t now){
+    std::lock_guard lock(mutex_);const auto found=weatherRequests_.find(r.id);if(found==weatherRequests_.end()||!weatherStarted_.contains(r.id))return false;
+    const auto expected=found->second;weatherRequests_.erase(found);weatherStarted_.erase(r.id);
+    if(expected.generation!=weatherGeneration_||r.generation!=expected.generation||expected.expiresMs<=now||expected.stationCall!=c.station.settings.callsign||expected.dialHz!=c.station.requestedDialHz||!weatherReady(c,now,expected.sender))return false;
+    if(bulletin.empty()||bulletin.size()>512||bulletin.find_first_of("\r\n")!=std::string::npos)return false;
+    const auto before=nextId_;queue(expected.sender+" "+bulletin,expected.query.windOnly?"Weather WIND":"Weather WX",c,now,messagePriorityNormal,0,expected.sender);
+    if(nextId_==before)return false;pending_.back().weatherGeneration=weatherGeneration_;pending_.back().expiresMs=std::min(pending_.back().expiresMs,expected.expiresMs);return true;
+}
+bool MessagingService::weatherTransmissionValid(std::uint64_t id,const MessagingContext& c,std::int64_t now,bool started) const {
+    std::lock_guard lock(mutex_);const auto i=inFlight_.find(id);if(i==inFlight_.end()||!i->second.weatherGeneration)return false;const auto& p=i->second;
+    return p.weatherGeneration==weatherGeneration_&&settings_.weatherReplies&&settings_.autoReply&&c.armed&&c.monitoring&&!c.replay&&!watchdog_&&
+        (!settings_.watchdogMinutes||!lastUser_||now-lastUser_<settings_.watchdogMinutes*60000LL)&&c.station.draft.empty()&&
+        p.stationCall==c.station.settings.callsign&&p.dialHz==c.station.requestedDialHz&&(started||p.expiresMs>now)&&
+        (settings_.allow.empty()||contains(settings_.allow,p.recipient))&&!contains(settings_.block,p.recipient);
 }
 void MessagingService::command(const Activity& a,const MessagingContext& c,std::int64_t now,const std::string& route,int depth) {
     if(depth>8)return;
@@ -278,6 +312,7 @@ std::optional<PendingMessage> MessagingService::next(const MessagingContext& c,s
     std::stable_sort(pending_.begin(),pending_.end(),higherPriority);
     for(auto i=pending_.begin();i!=pending_.end();++i) {
         if(!i->approved||i->dueMs>now||(i->requiresAuto&&!settings_.autoReply)||(i->offsetHz>=0?i->offsetHz:c.station.offsetHz)<=0)continue;
+        if((i->reason=="Weather WX"||i->reason=="Weather WIND")&&!weatherReady(c,now,i->recipient))continue;
         if(i->priority<=messagePriorityLow&&lastTxMs_&&now-lastTxMs_<=30000)continue;
         if((i->reason=="Heartbeat"||i->reason=="Heartbeat ACK")&&(!mode(c.station.speed).heartbeat||(!i->manual&&qsoPause)))continue;
         auto p=*i;pending_.erase(i);inFlight_[p.id]=p;return p;
@@ -288,7 +323,7 @@ void MessagingService::messageNow(const std::string& text,const MessagingContext
 std::optional<PendingMessage> MessagingService::prepare(const MessagingContext& c,std::int64_t now) {
     std::lock_guard lock(mutex_);if(c.busy||c.replay||watchdog_||!c.station.draft.empty()||!receiving_.empty()||!inFlight_.empty())return {};
     std::stable_sort(pending_.begin(),pending_.end(),higherPriority);
-    for(auto i=pending_.begin();i!=pending_.end();++i)if((i->offsetHz>=0?i->offsetHz:c.station.offsetHz)>0&&(i->priority>messagePriorityLow||!lastTxMs_||now-lastTxMs_>30000)&&i->approved&&i->dueMs<=now&&i->expiresMs>now&&i->dialHz==c.station.requestedDialHz&&i->stationCall==c.station.settings.callsign) {auto p=*i;pending_.erase(i);inFlight_[p.id]=p;if((!c.armed||!c.radioReady)&&(settings_.autoReply||p.reason=="Heartbeat"||p.reason=="Heartbeat ACK"||p.reason=="CQ"||p.priority>=messagePriorityHigh))resetTimers(c.station.speed,now);return p;}return {};
+    for(auto i=pending_.begin();i!=pending_.end();++i)if(i->reason!="Weather WX"&&i->reason!="Weather WIND"&&(i->offsetHz>=0?i->offsetHz:c.station.offsetHz)>0&&(i->priority>messagePriorityLow||!lastTxMs_||now-lastTxMs_>30000)&&i->approved&&i->dueMs<=now&&i->expiresMs>now&&i->dialHz==c.station.requestedDialHz&&i->stationCall==c.station.settings.callsign) {auto p=*i;pending_.erase(i);inFlight_[p.id]=p;if((!c.armed||!c.radioReady)&&(settings_.autoReply||p.reason=="Heartbeat"||p.reason=="Heartbeat ACK"||p.reason=="CQ"||p.priority>=messagePriorityHigh))resetTimers(c.station.speed,now);return p;}return {};
 }
 void MessagingService::abandon(std::uint64_t id) {std::lock_guard lock(mutex_);inFlight_.erase(id);}
 std::vector<Activity> MessagingService::heard() const { std::lock_guard lock(mutex_);std::vector<Activity> out;for(const auto& [call,a]:heard_)out.push_back(a);return out; }
@@ -303,7 +338,7 @@ void MessagingService::finished(std::uint64_t id,const std::string& text,const M
     if(settings_.writeLogs&&started&&!sent.empty())store_->logTransmit(sent,now,c.station.requestedDialHz,completed);
 }
 void MessagingService::cancel(bool disableModes,std::int64_t now,Speed speed) {
-    std::lock_guard lock(mutex_);pending_.clear();inFlight_.clear();receiving_.clear();directedReceiving_.clear();
+    std::lock_guard lock(mutex_);cancelWeather();pending_.clear();inFlight_.clear();receiving_.clear();directedReceiving_.clear();
     if(disableModes){nextHeartbeat_=nextCq_=0;settings_.autoReply=false;settings_.heartbeats=false;settings_.cqEnabled=false;heartbeatPaused_=false;}
     else resetTimers(speed,now);
     message_="Pending transmissions cancelled.";
@@ -316,7 +351,7 @@ bool MessagingService::approve(std::uint64_t id,bool yes,std::int64_t now,bool r
         const auto request=*i;
         if(!publishedApprovals_.contains(id))approvalEvents_.push_back({ApprovalResolution::Request,request,false,now});
         approvalEvents_.push_back({remote?ApprovalResolution::Confirmed:yes?ApprovalResolution::Accepted:ApprovalResolution::Expired,request,yes,now});publishedApprovals_.erase(id);
-        if(!yes)pending_.erase(i);else{i->approved=true;i->approvalDeadlineMs=0;i->expiresMs=now+120000;i->queuedMs=now+driftMs_;}return true;
+        if(!yes)pending_.erase(i);else{i->approved=true;i->approvalDeadlineMs=0;i->expiresMs=i->weatherGeneration?std::min(i->expiresMs,now+120000):now+120000;i->queuedMs=now+driftMs_;}return true;
     }return false;
 }
 std::vector<ApprovalEvent> MessagingService::pollApprovals(std::int64_t now) {

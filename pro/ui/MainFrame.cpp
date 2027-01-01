@@ -1,6 +1,7 @@
 #include <wx/display.h>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/Version.h"
+#include "core/HelpReferences.h"
 #include "ui/MainFrame.h"
 #include "ui/SettingsDialog.h"
 #include "ui/Waterfall.h"
@@ -68,7 +69,7 @@ enum Id {
     ClearBand, ClearCalls, ClearRx, ClearAll, FocusReply, FocusRx, FocusBand,
     FocusCalls, ModeNormal, ModeFast, ModeTurbo, ModeSlow, Halt, ResetFrames,
     Tooltips, Copyright, Inbox, BandColumns, CallColumns, MonitorRx, Transmitter,
-    ReplayAudio, MultiDecode, EnhancedRx, LightTheme, DarkTheme, GrayTheme, ConsoleFonts, ConnectRig, DisconnectRig, TuneRig, MessageAuto, MessageHb, MessageAck, RepeatCq, PendingMessages, SavedEditor, LogDirectory, ViewLogbook, HeartbeatNow, CqNow, ReportingSpot, ShowHeartbeats, SortBand, SortCalls, EraseAllLog, EraseQsoLog, WaterfallDisplay, UpstreamReleases, Configurations, SaveAudio, BandHopping, HoppingEnabled, ImportOriginal, Shortcuts, AddStation, UserProfiles, ReportIssue, CheckUpdates, WeatherBulletin
+    ReplayAudio, MultiDecode, EnhancedRx, LightTheme, DarkTheme, GrayTheme, ConsoleFonts, ConnectRig, DisconnectRig, TuneRig, MessageAuto, MessageHb, MessageAck, RepeatCq, PendingMessages, SavedEditor, LogDirectory, ViewLogbook, HeartbeatNow, CqNow, ReportingSpot, ShowHeartbeats, SortBand, SortCalls, EraseAllLog, EraseQsoLog, WaterfallDisplay, UpstreamReleases, Configurations, SaveAudio, BandHopping, HoppingEnabled, ImportOriginal, Shortcuts, AddStation, UserProfiles, ReportIssue, CheckUpdates, WeatherBulletin, GhostNetHelp, WeatherHelp
 };
 wxPanel* surface(wxWindow* parent) {
     auto* panel = new wxPanel(parent);
@@ -297,6 +298,7 @@ void MainFrame::buildMenus() {
     window->Append(FocusCalls, "Call Activity Table\tCtrl+Alt+A");
     bar->Append(window, "&Window");
     auto* help = new wxMenu;
+    help->Append(GhostNetHelp,"GhostNet Reference (PDF on GitHub)...");help->Append(WeatherHelp,"Weather Help...");
     help->Append(Shortcuts,"Keyboard Shortcuts...\tF1");
     help->Append(ReportIssue,"Report an Issue...")->Enable(!smokeTest_);help->Append(CheckUpdates,"Check for Updates...")->Enable(!smokeTest_);
     help->Append(wxID_ABOUT, "About JS8call Pro"); help->Append(Copyright, "Copyright Notice");
@@ -312,9 +314,11 @@ void MainFrame::buildMenus() {
         case SaveAudio:{wxFileDialog file(this,"Save receive audio",{},"receive.wav","WAV audio (*.wav)|*.wav",wxFD_SAVE|wxFD_OVERWRITE_PROMPT);if(file.ShowModal()==wxID_OK){const auto result=engine_.saveLastAudio(file.GetPath().ToStdString());if(!result.ok)wxMessageBox(wxString::FromUTF8(result.message),"Receive audio",wxOK|wxICON_WARNING,this);else SetStatusText(wxString::FromUTF8(result.message));}break;}
         case ReportIssue:if(!smokeTest_)online_.reportIssue(this,preferences_.theme);break;
         case CheckUpdates:if(!smokeTest_&&online_.updates(this,preferences_.theme,[this]{return !engine_.status().framesRemaining&&!engine_.status().tuning&&!engine_.rigState().ptt;},profileRoot_,configuration_))Close();break;
-        case WeatherBulletin:if(!smokeTest_)online_.weather(this,preferences_.theme,wxString::FromUTF8(station_.state().settings.grid),[this](wxString text){if(composer_->IsEditable()&&composer_->GetValue().empty())draft(text);else SetStatusText("Bulletin retained in File → Weather Bulletin; composer is busy.");});break;
+        case WeatherBulletin:if(!smokeTest_)online_.weather(this,preferences_.theme,wxString::FromUTF8(station_.state().settings.grid),[this](wxString text){if(composer_->IsEditable()&&composer_->GetValue().empty())draft(text);else SetStatusText("Bulletin retained in File → Weather Bulletin; composer is busy.");},engine_.messagingStatus().settings.weatherReplies,[this](bool enabled){auto prefs=engine_.messagingStatus().settings;prefs.weatherReplies=enabled;engine_.configureMessaging(prefs);saveSettings();});break;
         case UserProfiles:userProfiles();break;
         case Configurations:configurations();break;
+        case GhostNetHelp:if(!smokeTest_)wxLaunchDefaultBrowser(ghostNetReferenceUrl);break;
+        case WeatherHelp:{wxDialog dialog(this,wxID_ANY,"Weather Help",wxDefaultPosition,FromDIP(wxSize(720,600)),wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER);auto* layout=new wxBoxSizer(wxVERTICAL);layout->Add(new wxTextCtrl(&dialog,wxID_ANY,wxString::FromUTF8(weatherHelpText),wxDefaultPosition,wxDefaultSize,wxTE_MULTILINE|wxTE_READONLY),1,wxEXPAND|wxALL,FromDIP(12));layout->Add(dialog.CreateSeparatedButtonSizer(wxOK),0,wxEXPAND|wxALL,FromDIP(12));dialog.SetSizer(layout);applyWindowTheme(dialog,preferences_.theme);if(!smokeTest_)dialog.ShowModal();break;}
         case UpstreamReleases:wxLaunchDefaultBrowser("https://github.com/js8call/js8call/releases");break;
         case WaterfallDisplay:waterfallSettings();break;
         case ReportingSpot:apply({Operation::Spot,e.IsChecked()});break;
@@ -1481,7 +1485,7 @@ void MainFrame::loadSettings() {
     if (!validateRigConfiguration(rig_).ok) { rig_ = {}; audio_.tciInput = audio_.tciOutput = false; }
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,int MessagingSettings::*>>{{"heartbeatMinutes",&MessagingSettings::heartbeatMinutes},{"cqMinutes",&MessagingSettings::cqMinutes},{"watchdogMinutes",&MessagingSettings::watchdogMinutes},{"agingMinutes",&MessagingSettings::callsignAgingMinutes},{"activityAgingMinutes",&MessagingSettings::activityAgingMinutes}})
         initialMessaging_.*member=std::clamp(static_cast<int>(config->ReadLong("messaging/"+wxString(key),initialMessaging_.*member)),0,1440);
-    for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool MessagingSettings::*>>{{"relay",&MessagingSettings::relay},{"storeForward",&MessagingSettings::storeForward},{"confirmation",&MessagingSettings::confirmation},{"pauseQso",&MessagingSettings::pauseDuringQso},{"hbAnywhere",&MessagingSettings::heartbeatAnywhere},{"avoidAllcall",&MessagingSettings::avoidAllcall},{"writeLogs",&MessagingSettings::writeLogs},{"heartbeatNetworking",&MessagingSettings::heartbeatNetworking},{"heartbeatAcks",&MessagingSettings::heartbeatAcks},{"autoReplyOnStartup",&MessagingSettings::autoReplyOnStartup}})
+    for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool MessagingSettings::*>>{{"weatherReplies",&MessagingSettings::weatherReplies},{"relay",&MessagingSettings::relay},{"storeForward",&MessagingSettings::storeForward},{"confirmation",&MessagingSettings::confirmation},{"pauseQso",&MessagingSettings::pauseDuringQso},{"hbAnywhere",&MessagingSettings::heartbeatAnywhere},{"avoidAllcall",&MessagingSettings::avoidAllcall},{"writeLogs",&MessagingSettings::writeLogs},{"heartbeatNetworking",&MessagingSettings::heartbeatNetworking},{"heartbeatAcks",&MessagingSettings::heartbeatAcks},{"autoReplyOnStartup",&MessagingSettings::autoReplyOnStartup}})
         initialMessaging_.*member=config->ReadBool("messaging/"+wxString(key),initialMessaging_.*member);
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,std::string MessagingSettings::*>>{{"heartbeatText",&MessagingSettings::heartbeatText},{"cqText",&MessagingSettings::cqText},{"replyText",&MessagingSettings::replyText}})
         initialMessaging_.*member=config->Read("messaging/"+wxString(key),wxString::FromUTF8(initialMessaging_.*member)).ToStdString(wxConvUTF8);
@@ -1552,7 +1556,7 @@ void MainFrame::saveSettings() {
     config->Write("rig/split",static_cast<int>(rig_.split)); config->Write("rig/dataPtt",rig_.dataPtt);
     const auto messaging=engine_.messagingStatus().settings;
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,int MessagingSettings::*>>{{"heartbeatMinutes",&MessagingSettings::heartbeatMinutes},{"cqMinutes",&MessagingSettings::cqMinutes},{"watchdogMinutes",&MessagingSettings::watchdogMinutes},{"agingMinutes",&MessagingSettings::callsignAgingMinutes},{"activityAgingMinutes",&MessagingSettings::activityAgingMinutes}})config->Write("messaging/"+wxString(key),messaging.*member);
-    for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool MessagingSettings::*>>{{"relay",&MessagingSettings::relay},{"storeForward",&MessagingSettings::storeForward},{"confirmation",&MessagingSettings::confirmation},{"pauseQso",&MessagingSettings::pauseDuringQso},{"hbAnywhere",&MessagingSettings::heartbeatAnywhere},{"avoidAllcall",&MessagingSettings::avoidAllcall},{"writeLogs",&MessagingSettings::writeLogs},{"heartbeatNetworking",&MessagingSettings::heartbeatNetworking},{"heartbeatAcks",&MessagingSettings::heartbeatAcks},{"autoReplyOnStartup",&MessagingSettings::autoReplyOnStartup}})config->Write("messaging/"+wxString(key),messaging.*member);
+    for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool MessagingSettings::*>>{{"weatherReplies",&MessagingSettings::weatherReplies},{"relay",&MessagingSettings::relay},{"storeForward",&MessagingSettings::storeForward},{"confirmation",&MessagingSettings::confirmation},{"pauseQso",&MessagingSettings::pauseDuringQso},{"hbAnywhere",&MessagingSettings::heartbeatAnywhere},{"avoidAllcall",&MessagingSettings::avoidAllcall},{"writeLogs",&MessagingSettings::writeLogs},{"heartbeatNetworking",&MessagingSettings::heartbeatNetworking},{"heartbeatAcks",&MessagingSettings::heartbeatAcks},{"autoReplyOnStartup",&MessagingSettings::autoReplyOnStartup}})config->Write("messaging/"+wxString(key),messaging.*member);
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,std::string MessagingSettings::*>>{{"heartbeatText",&MessagingSettings::heartbeatText},{"cqText",&MessagingSettings::cqText},{"replyText",&MessagingSettings::replyText}})config->Write("messaging/"+wxString(key),wxString::FromUTF8(messaging.*member));
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,std::vector<std::string> MessagingSettings::*>>{{"groups",&MessagingSettings::groups},{"allow",&MessagingSettings::allow},{"block",&MessagingSettings::block},{"hbBlock",&MessagingSettings::heartbeatBlock}}) {std::string text;for(const auto& value:messaging.*member){if(!text.empty())text+=' ';text+=value;}config->Write("messaging/"+wxString(key),wxString::FromUTF8(text));}
     config->Write("ui/theme",themeName(preferences_.theme));
@@ -1568,6 +1572,8 @@ bool MainFrame::smokeCheck() {
     receiveFilter_=false;receiveReveal_.immediate(true);
     const auto fail = [](int line) { std::fprintf(stderr,"UI smoke assertion failed at MainFrame.cpp:%d\n",line); return false; };
     if(!slotProgress_||slotProgress_->timing().active||slotProgress_->timing().elapsedMs!=0||slotProgress_->GetSize().x<FromDIP(150))return fail(__LINE__);
+    if(!GetMenuBar()->FindItem(GhostNetHelp)||!GetMenuBar()->FindItem(WeatherHelp)||std::string(ghostNetReferenceUrl)!="https://github.com/N4EAC/JS8call-Pro/blob/main/docs/ghostnet_version_1.5.pdf")return fail(__LINE__);
+    keyboardCommand(WeatherHelp);
     if (!GetIcon().IsOk() || speed_->GetCount() != 4 || !GetMenuBar()->FindItem(ModeNormal)) return fail(__LINE__);
     if (bandTable_->GetColumnCount() != 6 || callTable_->GetColumnCount() != 13 || send_->IsEnabled()) return fail(__LINE__);
     if (dial_->GetValue() != wxString::FromUTF8(formatDial(station_.state().requestedDialHz))) return fail(__LINE__);
