@@ -18,10 +18,12 @@ struct FrameText {
     std::vector<std::string> grids;
     int frameType = 255;
     bool heartbeat = false, cq = false;
+    bool commandBuffered = false;
 };
 std::vector<WireFrame> encodeMessage(const StationSettings&, std::string_view text, Speed,
                                    std::string_view selected = {},bool forceIdentify=true,bool forceData=false);
 FrameText unpackFrame(const JS8::Event::Decoded&);
+std::string receiveFrameLogText(const JS8::Event::Decoded&);
 bool validCallsign(std::string_view);
 std::string formatSignalReport(int);
 std::vector<std::string> parseCallsigns(std::string_view);

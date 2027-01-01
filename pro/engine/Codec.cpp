@@ -39,8 +39,13 @@ FrameText unpackFrame(const JS8::Event::Decoded& frame) {
     result.extra = utf8(decoded.extra()); result.frameType = decoded.frameType();
     result.heartbeat = decoded.isHeartbeat(); result.cq = decoded.isAlt();
     for (const auto& part : decoded.directedMessage()) result.directed.push_back(utf8(part));
+    if(result.directed.size()>=3)result.commandBuffered=Varicode::isCommandBuffered(q(result.directed[2]));
     for (const auto& grid : Varicode::parseGrids(decoded.message())) result.grids.push_back(utf8(grid));
     return result;
+}
+std::string receiveFrameLogText(const JS8::Event::Decoded& frame){
+    std::lock_guard lock(codecMutex);DecodedText decoded(frame);
+    return utf8(decoded.string()+" "+decoded.message());
 }
 bool validCallsign(std::string_view call) {
     std::lock_guard lock(codecMutex); return Varicode::isValidCallsign(q(call), nullptr);

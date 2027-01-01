@@ -15,6 +15,6 @@ The resulting suite has 35 tests. Final build/test results and release metadata 
 
 The previous receive routing, live text, theme correction, four JS8 speeds and round Pro icon remain included. Panel-sizing code, audio/TCI transport and modem/wire encoding are unchanged. CW identification remains inactive. The portable app remains ad-hoc signed for macOS arm64, without Developer ID signing or notarization.
 
-Remaining limits include complete cross-platform/field validation and byte-for-byte equivalence of all log formats: Pro still keeps assembled receive log records rather than reproducing upstream's per-frame ALL.TXT stream. No new codec, decoder or physical-radio behavior is claimed by this review.
+Remaining limits include complete cross-platform/field validation and byte-for-byte equivalence of all log formats: At revision 1.5, Pro kept assembled receive log records rather than upstream's per-frame ALL.TXT stream; the follow-up [receive-log correction](RECEIVE-LOG-PARITY.md) resolves that format gap. No new codec, decoder or physical-radio behavior is claimed by this review.
 
 Final validation: **Release 35/35 (82.41s), Debug 35/35 (79.68s), ASan/UBSan 35/35 (184.67s)** with `ASAN_OPTIONS=detect_leaks=0`. Optimized and sanitizer native UI smoke checks passed. The authorized local installation preserved all five profile files byte-for-byte and left Pro closed. [Machine-readable results](../validation.json) · [Source patch](beta1-parity2-review/source.patch).

@@ -181,7 +181,7 @@ public:
         jobReady.notify_one();
     }
     MessagingContext messageContext(const EngineConfiguration& cfg) const {
-        const auto s=status();return {cfg.station,cfg.selectedCall,s.armed,s.monitoring,s.framesRemaining!=0||outputActive,s.replay,isReady().ok};
+        const auto s=status();return {cfg.station,cfg.selectedCall,s.armed,s.monitoring,s.framesRemaining!=0||outputActive,s.replay,isReady().ok,cfg.eot};
     }
     Result isReady() const {
         if(config().autoSync)return {false,"Stop automatic drift before transmitting."};
@@ -424,7 +424,10 @@ public:
                     if (job.generation != sourceGeneration||job.configuration.enhancedDecoder!=config().enhancedDecoder) return;
                     if(const auto* sync=std::get_if<JS8::Event::SyncState>(&value)){++telemetry.candidates;if(telemetry.marks.size()<128)telemetry.marks.push_back({static_cast<int>(sync->frequency),static_cast<Speed>(sync->mode),sync->type==JS8::Event::SyncState::Type::DECODED,sync->type==JS8::Event::SyncState::Type::CANDIDATE?sync->sync.candidate:0});}
                     if(const auto* finished=std::get_if<JS8::Event::DecodeFinished>(&value))telemetry.decoded=finished->decoded;
-                    if (const auto* decoded = std::get_if<JS8::Event::Decoded>(&value))
+                    if (const auto* decoded = std::get_if<JS8::Event::Decoded>(&value)) {
+                        const auto logContext=messageContext(config());const auto logTime=nowMs();
+                        try{messaging.receiveFrame(*decoded,logContext,logTime,job.replay);}
+                        catch(const std::exception& e){updateStatus([&](auto& s){s.message=std::string("Receive log: ")+e.what();});}
                         if (auto activity = messages.accept(*decoded, job.autoSync?static_cast<std::int64_t>(std::llround((job.utcMs+decoded->xdt*1000.0)/(mode(job.speed).periodSeconds*1000.0)))*mode(job.speed).periodSeconds*1000:job.utcMs,job.replay?job.utcMs:nowMs(),job.replay)) {
                             missing();
                             if(job.autoSync){const auto period=mode(job.speed).periodSeconds*1000LL;const auto phase=job.utcMs+static_cast<std::int64_t>(std::lround(decoded->xdt*1000));auto error=phase%period;if(error>period/2)error-=period;if(error< -period/2)error+=period;telemetry.driftCorrections.push_back(static_cast<int>((job.configuration.station.driftMs-error)%period));}
@@ -432,9 +435,12 @@ public:
                             if(!job.replay){const auto now=nowMs();const auto [first,created]=observed.try_emplace(activity->messageId,now);activity->utcMs=first->second;activity->lastUtcMs=now;if(observed.size()>8192)observed.erase(observed.begin());}
                             auto context=messageContext(job.configuration);context.replay=job.replay;
                             event(*activity);
+                            try{messaging.receiveDirectedLog(*activity,logContext,logTime);}
+                            catch(const std::exception& e){updateStatus([&](auto& s){s.message=std::string("Directed log: ")+e.what();});}
                             try { messaging.receive(*activity,context,nowMs()); }
                             catch(const std::exception& e) { updateStatus([&](auto& s){s.message=std::string("Messaging store: ")+e.what();}); }
                         }
+                    }
                 });
                 const auto& audio=job.configuration.audio;
                 if(!job.replay&&!job.autoSync&&job.generation==sourceGeneration&&audio.saveAudio&&(!audio.recordingDirectory.empty())&&(audio.saveAudio==2||telemetry.decoded)){
@@ -608,8 +614,8 @@ RadioEngine::RadioEngine(std::function<std::unique_ptr<RigBackend>()> rigFactory
     : impl_(std::make_unique<Impl>(std::move(rigFactory),std::move(outputFactory))) {}
 RadioEngine::~RadioEngine() = default;
 void RadioEngine::configure(const EngineConfiguration& configuration) {
-    impl_->txLevel=std::clamp(configuration.audio.attenuationDb,-60,0);
-    impl_->tuneLevel=std::clamp(configuration.audio.tuneAttenuationDb,-60,0);
+    impl_->txLevel=effectiveOutputDb(configuration.audio.attenuationDb,configuration.audio.txGainDb);
+    impl_->tuneLevel=effectiveOutputDb(configuration.audio.tuneAttenuationDb,configuration.audio.tuneGainDb);
     EngineConfiguration previous;
     {std::lock_guard lock(impl_->configMutex);previous=impl_->configuration;impl_->configuration=configuration;impl_->configuration.rig.tciAudio=configuration.audio.tciOutput;}
     std::uint64_t abandon=0;

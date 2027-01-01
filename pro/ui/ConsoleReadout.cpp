@@ -17,7 +17,7 @@ void ConsoleReadout::paint(wxPaintEvent&) {
     auto rect=GetClientRect();rect.Deflate(1);
     dc.SetBrush(wxBrush(colour(p.field)));dc.SetPen(wxPen(colour(p.border)));dc.DrawRoundedRectangle(rect,FromDIP(4));
     wxColour ink=colour(p.text);
-    const bool dark=theme_==UiTheme::Dark;
+    const bool dark=theme_!=UiTheme::Light;
     if(state_==ReadoutState::Transmit)ink=dark?wxColour(255,115,124):wxColour(173,27,40);
     if(state_==ReadoutState::Receive)ink=dark?wxColour(102,222,158):wxColour(20,115,64);
     if(state_==ReadoutState::Queued)ink=dark?wxColour(112,181,255):wxColour(25,90,180);

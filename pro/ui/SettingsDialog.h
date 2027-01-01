@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "core/Station.h"
+#include "audio/Notification.h"
 #include "engine/RadioEngine.h"
 #include "core/Appearance.h"
 #include "network/Api.h"
@@ -34,6 +35,8 @@ public:
     ApiSettings api() const;
     ReportingSettings reporting() const;
 private:
+    NotificationPlayer notificationPreview_;
+    AudioConfiguration initialAudio_;
     MessagingSettings messaging_;
     UiPreferences ui_;
     ReportingSettings reporting_;

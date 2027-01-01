@@ -5,6 +5,8 @@
 #include <QTimeZone>
 #include <QDir>
 #include <QFile>
+#include <QLocale>
+#include <QTextStream>
 #include <QSaveFile>
 #include <QJsonArray>
 #include <sqlite3.h>
@@ -94,6 +96,9 @@ public:
     mutable std::recursive_mutex mutex;
     sqlite3* db=nullptr; std::string directory;
     std::uint64_t inboxRevision=0;
+    std::map<std::pair<int,std::string>,std::int64_t> receivedFrames;
+    std::string receiveDate;
+    bool receiveHeader=true;
     void sql(const char* text) { if(sqlite3_exec(db,text,nullptr,nullptr,nullptr)!=SQLITE_OK)throw std::runtime_error(sqlite3_errmsg(db)); }
     explicit Impl(const std::string& path):directory(path) {
         if(!path.empty()&&!QDir().mkpath(q(path)))throw std::runtime_error("Could not create Pro message directory.");
@@ -115,9 +120,9 @@ public:
         } catch(...) { sqlite3_close(db);db=nullptr;throw; }
     }
     ~Impl() { if(db)sqlite3_close(db); }
-    void append(const char* name,const std::string& text) {
+    void append(const char* name,const std::string& text,bool nativeText=false) {
         if(directory.empty())return;
-        QFile file(QDir(q(directory)).filePath(name));if(!file.open(QIODevice::WriteOnly|QIODevice::Append))throw std::runtime_error(s(file.errorString()));
+        QFile file(QDir(q(directory)).filePath(name));auto flags=QIODevice::WriteOnly|QIODevice::Append;if(nativeText)flags|=QIODevice::Text;if(!file.open(flags))throw std::runtime_error(s(file.errorString()));
         const auto bytes=QByteArray::fromStdString(text+'\n');if(file.write(bytes)!=bytes.size()||!file.flush())throw std::runtime_error("Writing Pro activity log failed.");
     }
     void replace(const char* name,const std::string& text) {
@@ -205,12 +210,29 @@ void MessageStore::exportLogs() {
     for(const auto& e:qsos()) { adi+=adif(e);plain+=utc(e.onMs,"yyyy-MM-dd")+","+utc(e.onMs,"HH:mm:ss")+","+utc(e.offMs,"yyyy-MM-dd")+","+utc(e.offMs,"HH:mm:ss")+","+csv(e.call)+","+csv(e.grid)+","+s(QString::number(e.frequencyHz/1e6,'f',6))+",JS8,"+csv(e.sent)+","+csv(e.received)+","+csv(e.comments)+","+csv(e.name)+"\n"; }
     impl_->replace("js8call_log.adi",adi);impl_->replace("js8call.log",plain);
 }
-void MessageStore::logActivity(const Activity& a,std::int64_t dial) {
-    if(!a.complete||a.replay)return;std::lock_guard lock(impl_->mutex);
-    const auto line=utc(a.utcMs)+"\t"+s(QString::number(dial/1e6,'f',6))+"\t"+std::to_string(a.offsetHz)+"\t"+std::to_string(a.snr)+"\t"+oneLine(a.text);
-    impl_->append("ALL.TXT",line);if(!a.command.empty())impl_->append("DIRECTED.TXT",line);
+void MessageStore::logReceiveFrame(const JS8::Event::Decoded& frame,const std::string& formatted,std::int64_t observed,std::int64_t dial,int drift,bool enabled){
+    std::lock_guard lock(impl_->mutex);
+    std::erase_if(impl_->receivedFrames,[&](const auto& item){return (observed-item.second)/1000>mode(static_cast<Speed>(item.first.first)).periodSeconds;});
+    const auto key=std::pair{frame.mode,frame.data};
+    // Upstream uses QDateTime::secsTo (whole seconds), including the effective
+    // 8-second Normal-mode boundary for its 7.5-second comparison threshold.
+    if(const auto i=impl_->receivedFrames.find(key);i!=impl_->receivedFrames.end()&&(observed-i->second)/1000<mode(static_cast<Speed>(frame.mode)).periodSeconds*.5)return;
+    impl_->receivedFrames[key]=observed;if(!enabled)return;
+    const auto now=observed+drift;const auto date=utc(now,"yyyy-MM-dd");std::string line;
+    if(impl_->receiveHeader||impl_->receiveDate!=date){
+        QString header;QTextStream out(&header);out<<q(utc(now))<<"  "<<qSetRealNumberPrecision(12)<<(dial/1.e6)<<" MHz  JS8";out.flush();line=s(header)+"\n";
+    }
+    line+=date+" "+formatted;impl_->append("ALL.TXT",line,true);impl_->receiveHeader=false;impl_->receiveDate=date;
 }
-void MessageStore::clearLog(bool qsos){std::lock_guard lock(impl_->mutex);if(qsos){impl_->sql("DELETE FROM pro_qso_v1");exportLogs();}else impl_->replace("ALL.TXT","");}
+void MessageStore::logDirected(const DirectedLog& record,std::int64_t now,std::int64_t dial,int selectedOffset,const std::string& eot){
+    const auto catalog=commandCatalog();if(record.from=="<....>"||record.to=="<....>"||std::none_of(catalog.begin(),catalog.end(),[&](const auto& spec){return spec.token==record.command;}))return;
+    std::string text=record.from+": "+record.to+record.command;
+    if(!record.extra.empty())text+=' '+record.extra;if(!record.text.empty())text+=' '+record.text;
+    if(record.bits&2){auto trimmed=q(text);while(!trimmed.isEmpty()&&trimmed.back().isSpace())trimmed.chop(1);text=s(trimmed)+' '+eot+' ';}
+    const auto line=utc(now)+"\t"+s(QLocale().toString(dial/1.e6,'f',6))+"\t"+std::to_string(selectedOffset)+"\t"+formatSignalReport(record.snr)+"\t"+text;
+    std::lock_guard lock(impl_->mutex);impl_->append("DIRECTED.TXT",line,true);
+}
+void MessageStore::clearLog(bool qsos){std::lock_guard lock(impl_->mutex);if(qsos){impl_->sql("DELETE FROM pro_qso_v1");exportLogs();}else{impl_->replace("ALL.TXT","");impl_->receiveHeader=true;}}
 void MessageStore::logTransmit(const std::string& text,std::int64_t ms,std::int64_t dial,bool completed) {
     std::lock_guard lock(impl_->mutex);impl_->append("ALL.TXT",utc(ms)+"  Transmitting "+s(QString::number(dial/1e6,'f',6))+" MHz JS8: "+oneLine(text)+(completed ? "" : " [HALTED / INCOMPLETE]"));
 }

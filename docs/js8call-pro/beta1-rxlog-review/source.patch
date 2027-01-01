@@ -1,0 +1,503 @@
+--- a/pro/CMakeLists.txt
++++ b/pro/CMakeLists.txt
+@@ -276,7 +276,7 @@
+   add_test(NAME improved-dictionary-length-contract COMMAND js8pro-dictionary-tests)
+   add_executable(js8pro-encode tests/EncodeCli.cpp)
+   target_link_libraries(js8pro-encode PRIVATE js8pro_engine Qt6::Core)
+-  add_executable(js8pro-reference-encode tests/EncodeCli.cpp ../varicode.cpp ../decodedtext.cpp ../jsc.cpp ../jsc_list.cpp ../jsc_map.cpp ../JS8.cpp ../JS8.hpp ../JS8Submode.cpp)
++  add_executable(js8pro-reference-encode tests/EncodeCli.cpp ../varicode.cpp ../decodedtext.cpp ../jsc.cpp ../jsc_list.cpp ../jsc_map.cpp ../JS8.cpp ../JS8.hpp ../JS8Submode.cpp ../Radio.cpp)
+   set_target_properties(js8pro-reference-encode PROPERTIES AUTOMOC ON)
+   target_compile_definitions(js8pro-reference-encode PRIVATE JS8PRO_REFERENCE QT_NO_DEBUG_OUTPUT)
+   target_include_directories(js8pro-reference-encode PRIVATE ..)
+@@ -286,6 +286,12 @@
+   else()
+     target_link_libraries(js8pro-reference-encode PRIVATE Boost::headers)
+   endif()
++  add_executable(js8pro-receive-log-tests tests/ReceiveLogTests.cpp)
++  target_link_libraries(js8pro-receive-log-tests PRIVATE js8pro_engine Qt6::Core)
++  foreach(log_case frame-format directed-format gates-recovery)
++    add_test(NAME upstream-receive-log-${log_case} COMMAND js8pro-receive-log-tests $<TARGET_FILE:js8pro-reference-encode> ${log_case})
++    set_tests_properties(upstream-receive-log-${log_case} PROPERTIES TIMEOUT 120)
++  endforeach()
+   add_test(NAME improved-dictionary-wire-contract COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_dictionary_wire.py $<TARGET_FILE:js8pro-encode> $<TARGET_FILE:js8pro-reference-encode>)
+   add_test(NAME upstream-encoder-parity COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_encoders.py $<TARGET_FILE:js8pro-encode> $<TARGET_FILE:js8pro-reference-encode>)
+   add_test(NAME recorded-modem-parity COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_decoders.py
+--- a/pro/engine/Codec.h
++++ b/pro/engine/Codec.h
+@@ -18,10 +18,12 @@
+     std::vector<std::string> grids;
+     int frameType = 255;
+     bool heartbeat = false, cq = false;
++    bool commandBuffered = false;
+ };
+ std::vector<WireFrame> encodeMessage(const StationSettings&, std::string_view text, Speed,
+                                    std::string_view selected = {},bool forceIdentify=true,bool forceData=false);
+ FrameText unpackFrame(const JS8::Event::Decoded&);
++std::string receiveFrameLogText(const JS8::Event::Decoded&);
+ bool validCallsign(std::string_view);
+ std::string formatSignalReport(int);
+ std::vector<std::string> parseCallsigns(std::string_view);
+--- a/pro/engine/Codec.cpp
++++ b/pro/engine/Codec.cpp
+@@ -39,8 +39,13 @@
+     result.extra = utf8(decoded.extra()); result.frameType = decoded.frameType();
+     result.heartbeat = decoded.isHeartbeat(); result.cq = decoded.isAlt();
+     for (const auto& part : decoded.directedMessage()) result.directed.push_back(utf8(part));
++    if(result.directed.size()>=3)result.commandBuffered=Varicode::isCommandBuffered(q(result.directed[2]));
+     for (const auto& grid : Varicode::parseGrids(decoded.message())) result.grids.push_back(utf8(grid));
+     return result;
++}
++std::string receiveFrameLogText(const JS8::Event::Decoded& frame){
++    std::lock_guard lock(codecMutex);DecodedText decoded(frame);
++    return utf8(decoded.string()+" "+decoded.message());
+ }
+ bool validCallsign(std::string_view call) {
+     std::lock_guard lock(codecMutex); return Varicode::isValidCallsign(q(call), nullptr);
+--- a/pro/engine/MessageEngine.h
++++ b/pro/engine/MessageEngine.h
+@@ -6,6 +6,10 @@
+ #include <deque>
+ 
+ namespace js8pro {
++struct DirectedLog {
++    std::string from,to,command,extra,text;
++    int snr=0,bits=0;
++};
+ struct Activity {
+     std::uint64_t messageId = 0;
+     std::int64_t utcMs = 0, lastUtcMs = 0;
+@@ -23,6 +27,7 @@
+     std::int64_t observedMs=0;
+     bool missingFrame=false;
+     bool compoundBuffered=false; // Transient receive assembly; not a profile setting.
++    std::optional<DirectedLog> directedLog; // Transient command record; not UI/session text.
+ };
+ class MessageEngine {
+ public:
+@@ -34,6 +39,9 @@
+         Activity activity;
+         std::string payload,heartbeatDisplay;
+         std::deque<std::string> compounds;
++        std::optional<DirectedLog> logCommand;
++        std::string logData;
++        bool logBuffered=false,logEmitted=false;
+         std::int64_t lastMs = 0;
+     };
+     std::map<std::pair<int,int>, Buffer> buffers_;
+--- a/pro/engine/MessageEngine.cpp
++++ b/pro/engine/MessageEngine.cpp
+@@ -42,6 +42,7 @@
+         buffer = {}; buffer.activity.messageId = nextId_++; buffer.activity.utcMs = utcMs;
+     }
+     auto& a = buffer.activity;
++    a.directedLog.reset();
+     a.compoundBuffered=a.compoundBuffered||(!unpacked.heartbeat&&!unpacked.compound.empty());
+     if(buffer.lastMs&&utcMs-buffer.lastMs>mode(static_cast<Speed>(decoded.mode)).periodSeconds*1500LL)a.sequenceValid=false;
+     a.frameText=unpacked.text;a.bits=decoded.type;a.observedMs=observedMs?observedMs:utcMs;a.replay=replay;
+@@ -54,6 +55,8 @@
+         a.command = unpacked.cq ? " CQ" : " HEARTBEAT"; buffer.payload = unpacked.extra;
+         a.extra=unpacked.extra;
+         buffer.heartbeatDisplay=unpacked.text;
++        buffer.logCommand=DirectedLog{a.from,a.to,a.command,{},unpacked.cq?unpacked.text:std::string{},decoded.snr,decoded.type};
++        buffer.logData.clear();buffer.logBuffered=false;buffer.logEmitted=false;
+     }
+     if (!unpacked.heartbeat && !unpacked.compound.empty()) {
+         if(unpacked.directed.empty())buffer.compounds.push_back(unpacked.compound);
+@@ -66,8 +69,11 @@
+         a.from = unpacked.directed[0]; a.to = unpacked.directed[1]; a.command = unpacked.directed[2];
+         a.extra=unpacked.directed.size()>3?unpacked.directed[3]:std::string{};
+         if (unpacked.directed.size() > 3) buffer.payload += unpacked.directed[3];
++        buffer.logCommand=DirectedLog{a.from,a.to,a.command,a.extra,{},decoded.snr,decoded.type};
++        buffer.logData.clear();buffer.logBuffered=unpacked.commandBuffered;buffer.logEmitted=false;
+     } else if (unpacked.frameType == 4) {
+         buffer.payload += unpacked.text;
++        buffer.logData += unpacked.text;
+         if(!buffer.heartbeatDisplay.empty())buffer.heartbeatDisplay+=unpacked.text;
+     }
+     if (a.from == "<....>" && !buffer.compounds.empty()) { a.from = buffer.compounds.front(); buffer.compounds.pop_front(); }
+@@ -90,6 +96,13 @@
+         a.text=buffer.heartbeatDisplay;
+         const auto last=a.text.find_last_not_of(' ');if(last!=std::string::npos)a.text.resize(last+1);
+     }
++    if(buffer.logCommand&&!buffer.logEmitted&&a.from!="<....>"&&a.to!="<....>"&&(!buffer.logBuffered||a.complete)){
++        auto record=*buffer.logCommand;record.from=a.from;record.to=a.to;
++        if(a.complete)record.bits|=2;
++        bool valid=true;
++        if(buffer.logBuffered){record.text=buffer.logData;valid=validateMessagePayload(record.command,record.text);}
++        if(valid){a.directedLog=std::move(record);buffer.logEmitted=true;}
++    }
+     return a;
+ }
+ }
+--- a/pro/engine/RadioEngine.h
++++ b/pro/engine/RadioEngine.h
+@@ -44,6 +44,7 @@
+     bool forceIdentify=true;
+     int filterCenterHz=-1,spectrumFps=10;
+     bool enhancedDecoder=false;
++    std::string eot="♢";
+ };
+ struct EngineStatus {
+     bool monitoring = false, transmitting = false, armed = false, decoding = false, replay = false;
+--- a/pro/engine/RadioEngine.cpp
++++ b/pro/engine/RadioEngine.cpp
+@@ -181,7 +181,7 @@
+         jobReady.notify_one();
+     }
+     MessagingContext messageContext(const EngineConfiguration& cfg) const {
+-        const auto s=status();return {cfg.station,cfg.selectedCall,s.armed,s.monitoring,s.framesRemaining!=0||outputActive,s.replay,isReady().ok};
++        const auto s=status();return {cfg.station,cfg.selectedCall,s.armed,s.monitoring,s.framesRemaining!=0||outputActive,s.replay,isReady().ok,cfg.eot};
+     }
+     Result isReady() const {
+         if(config().autoSync)return {false,"Stop automatic drift before transmitting."};
+@@ -424,7 +424,10 @@
+                     if (job.generation != sourceGeneration||job.configuration.enhancedDecoder!=config().enhancedDecoder) return;
+                     if(const auto* sync=std::get_if<JS8::Event::SyncState>(&value)){++telemetry.candidates;if(telemetry.marks.size()<128)telemetry.marks.push_back({static_cast<int>(sync->frequency),static_cast<Speed>(sync->mode),sync->type==JS8::Event::SyncState::Type::DECODED,sync->type==JS8::Event::SyncState::Type::CANDIDATE?sync->sync.candidate:0});}
+                     if(const auto* finished=std::get_if<JS8::Event::DecodeFinished>(&value))telemetry.decoded=finished->decoded;
+-                    if (const auto* decoded = std::get_if<JS8::Event::Decoded>(&value))
++                    if (const auto* decoded = std::get_if<JS8::Event::Decoded>(&value)) {
++                        const auto logContext=messageContext(config());const auto logTime=nowMs();
++                        try{messaging.receiveFrame(*decoded,logContext,logTime,job.replay);}
++                        catch(const std::exception& e){updateStatus([&](auto& s){s.message=std::string("Receive log: ")+e.what();});}
+                         if (auto activity = messages.accept(*decoded, job.autoSync?static_cast<std::int64_t>(std::llround((job.utcMs+decoded->xdt*1000.0)/(mode(job.speed).periodSeconds*1000.0)))*mode(job.speed).periodSeconds*1000:job.utcMs,job.replay?job.utcMs:nowMs(),job.replay)) {
+                             missing();
+                             if(job.autoSync){const auto period=mode(job.speed).periodSeconds*1000LL;const auto phase=job.utcMs+static_cast<std::int64_t>(std::lround(decoded->xdt*1000));auto error=phase%period;if(error>period/2)error-=period;if(error< -period/2)error+=period;telemetry.driftCorrections.push_back(static_cast<int>((job.configuration.station.driftMs-error)%period));}
+@@ -432,9 +435,12 @@
+                             if(!job.replay){const auto now=nowMs();const auto [first,created]=observed.try_emplace(activity->messageId,now);activity->utcMs=first->second;activity->lastUtcMs=now;if(observed.size()>8192)observed.erase(observed.begin());}
+                             auto context=messageContext(job.configuration);context.replay=job.replay;
+                             event(*activity);
++                            try{messaging.receiveDirectedLog(*activity,logContext,logTime);}
++                            catch(const std::exception& e){updateStatus([&](auto& s){s.message=std::string("Directed log: ")+e.what();});}
+                             try { messaging.receive(*activity,context,nowMs()); }
+                             catch(const std::exception& e) { updateStatus([&](auto& s){s.message=std::string("Messaging store: ")+e.what();}); }
+                         }
++                    }
+                 });
+                 const auto& audio=job.configuration.audio;
+                 if(!job.replay&&!job.autoSync&&job.generation==sourceGeneration&&audio.saveAudio&&(!audio.recordingDirectory.empty())&&(audio.saveAudio==2||telemetry.decoded)){
+--- a/pro/messaging/Messaging.h
++++ b/pro/messaging/Messaging.h
+@@ -22,6 +22,7 @@
+     StationState station;
+     std::string selectedCall;
+     bool armed=false,monitoring=false,busy=false,replay=false,radioReady=false;
++    std::string eot="♢";
+ };
+ // Match MainWindow's PriorityLow / PriorityNormal / PriorityHigh.
+ inline constexpr int messagePriorityLow=10,messagePriorityNormal=100,messagePriorityHigh=1000;
+@@ -58,6 +59,8 @@
+     void clearHeard(const std::string& call={},bool allBands=false);
+     MessagingSettings settings() const;
+     void touch(std::int64_t nowMs);
++    void receiveFrame(const JS8::Event::Decoded&,const MessagingContext&,std::int64_t nowMs,bool replay=false);
++    void receiveDirectedLog(const Activity&,const MessagingContext&,std::int64_t nowMs);
+     void receive(const Activity&,const MessagingContext&,std::int64_t nowMs);
+     std::optional<PendingMessage> next(const MessagingContext&,std::int64_t nowMs);
+     std::optional<PendingMessage> prepare(const MessagingContext&,std::int64_t nowMs);
+--- a/pro/messaging/Messaging.cpp
++++ b/pro/messaging/Messaging.cpp
+@@ -147,6 +147,14 @@
+     for(int i=0;i<slots;++i){const int hz=minimum+random_()%(maximum-minimum);if(offsetFree(hz,c,now))return hz;}
+     return minimum;
+ }
++void MessagingService::receiveFrame(const JS8::Event::Decoded& frame,const MessagingContext& c,std::int64_t now,bool replay){
++    if(replay||c.replay)return;std::lock_guard lock(mutex_);
++    store_->logReceiveFrame(frame,receiveFrameLogText(frame),now,c.station.requestedDialHz,c.station.driftMs,settings_.writeLogs);
++}
++void MessagingService::receiveDirectedLog(const Activity& a,const MessagingContext& c,std::int64_t now){
++    if(a.replay||c.replay||a.missingFrame||!a.directedLog)return;std::lock_guard lock(mutex_);
++    if(settings_.writeLogs)store_->logDirected(*a.directedLog,now+c.station.driftMs,c.station.requestedDialHz,c.station.offsetHz,c.eot);
++}
+ void MessagingService::receive(const Activity& a,const MessagingContext& c,std::int64_t now) {
+     if(a.replay)return;std::lock_guard lock(mutex_);
+     const auto mine=upper(c.station.settings.callsign);
+@@ -164,7 +172,6 @@
+     if(a.to==mine||a.to==baseCall(mine)){directedOffsets_.erase(a.offsetHz/10*10);directedOffsets_.erase(a.offsetHz/10*10+10);}
+     if(!a.checksumValid||!a.sequenceValid||a.from=="<....>"||a.to=="<....>")return;
+     const auto key=identity(a);if(seen_.contains(key))return;seen_[key]=now;std::erase_if(seen_,[&](const auto& x){return x.second+3600000<now;});
+-    if(settings_.writeLogs)store_->logActivity(a,c.station.requestedDialHz);
+     if(!validCallsign(a.from)||baseCall(a.from)==baseCall(mine))return;
+     auto heard=a;heard.dialHz=c.station.requestedDialHz;if(heard.grid.empty())if(const auto old=heard_.find(a.from);old!=heard_.end())heard.grid=old->second.grid;heard_[a.from]=heard;
+     const bool all=a.to=="@ALLCALL"||a.to=="@HB",toMe=a.to==mine||a.to==baseCall(mine),toGroup=contains(settings_.groups,a.to);
+--- a/pro/messaging/Store.h
++++ b/pro/messaging/Store.h
+@@ -53,7 +53,8 @@
+     std::string messageJson(std::int64_t) const;
+     void exportLogs();
+     void clearLog(bool qsos);
+-    void logActivity(const Activity&,std::int64_t dialHz);
++    void logReceiveFrame(const JS8::Event::Decoded&,const std::string& formatted,std::int64_t observedMs,std::int64_t dialHz,int driftMs=0,bool enabled=true);
++    void logDirected(const DirectedLog&,std::int64_t utcMs,std::int64_t dialHz,int selectedOffset,const std::string& eot);
+     void logTransmit(const std::string&,std::int64_t utcMs,std::int64_t dialHz,bool completed);
+     const std::string& directory() const;
+     static std::string adif(const QsoEntry&);
+--- a/pro/messaging/Store.cpp
++++ b/pro/messaging/Store.cpp
+@@ -5,6 +5,8 @@
+ #include <QTimeZone>
+ #include <QDir>
+ #include <QFile>
++#include <QLocale>
++#include <QTextStream>
+ #include <QSaveFile>
+ #include <QJsonArray>
+ #include <sqlite3.h>
+@@ -94,6 +96,9 @@
+     mutable std::recursive_mutex mutex;
+     sqlite3* db=nullptr; std::string directory;
+     std::uint64_t inboxRevision=0;
++    std::map<std::pair<int,std::string>,std::int64_t> receivedFrames;
++    std::string receiveDate;
++    bool receiveHeader=true;
+     void sql(const char* text) { if(sqlite3_exec(db,text,nullptr,nullptr,nullptr)!=SQLITE_OK)throw std::runtime_error(sqlite3_errmsg(db)); }
+     explicit Impl(const std::string& path):directory(path) {
+         if(!path.empty()&&!QDir().mkpath(q(path)))throw std::runtime_error("Could not create Pro message directory.");
+@@ -115,9 +120,9 @@
+         } catch(...) { sqlite3_close(db);db=nullptr;throw; }
+     }
+     ~Impl() { if(db)sqlite3_close(db); }
+-    void append(const char* name,const std::string& text) {
++    void append(const char* name,const std::string& text,bool nativeText=false) {
+         if(directory.empty())return;
+-        QFile file(QDir(q(directory)).filePath(name));if(!file.open(QIODevice::WriteOnly|QIODevice::Append))throw std::runtime_error(s(file.errorString()));
++        QFile file(QDir(q(directory)).filePath(name));auto flags=QIODevice::WriteOnly|QIODevice::Append;if(nativeText)flags|=QIODevice::Text;if(!file.open(flags))throw std::runtime_error(s(file.errorString()));
+         const auto bytes=QByteArray::fromStdString(text+'\n');if(file.write(bytes)!=bytes.size()||!file.flush())throw std::runtime_error("Writing Pro activity log failed.");
+     }
+     void replace(const char* name,const std::string& text) {
+@@ -205,12 +210,29 @@
+     for(const auto& e:qsos()) { adi+=adif(e);plain+=utc(e.onMs,"yyyy-MM-dd")+","+utc(e.onMs,"HH:mm:ss")+","+utc(e.offMs,"yyyy-MM-dd")+","+utc(e.offMs,"HH:mm:ss")+","+csv(e.call)+","+csv(e.grid)+","+s(QString::number(e.frequencyHz/1e6,'f',6))+",JS8,"+csv(e.sent)+","+csv(e.received)+","+csv(e.comments)+","+csv(e.name)+"\n"; }
+     impl_->replace("js8call_log.adi",adi);impl_->replace("js8call.log",plain);
+ }
+-void MessageStore::logActivity(const Activity& a,std::int64_t dial) {
+-    if(!a.complete||a.replay)return;std::lock_guard lock(impl_->mutex);
+-    const auto line=utc(a.utcMs)+"\t"+s(QString::number(dial/1e6,'f',6))+"\t"+std::to_string(a.offsetHz)+"\t"+std::to_string(a.snr)+"\t"+oneLine(a.text);
+-    impl_->append("ALL.TXT",line);if(!a.command.empty())impl_->append("DIRECTED.TXT",line);
+-}
+-void MessageStore::clearLog(bool qsos){std::lock_guard lock(impl_->mutex);if(qsos){impl_->sql("DELETE FROM pro_qso_v1");exportLogs();}else impl_->replace("ALL.TXT","");}
++void MessageStore::logReceiveFrame(const JS8::Event::Decoded& frame,const std::string& formatted,std::int64_t observed,std::int64_t dial,int drift,bool enabled){
++    std::lock_guard lock(impl_->mutex);
++    std::erase_if(impl_->receivedFrames,[&](const auto& item){return (observed-item.second)/1000>mode(static_cast<Speed>(item.first.first)).periodSeconds;});
++    const auto key=std::pair{frame.mode,frame.data};
++    // Upstream uses QDateTime::secsTo (whole seconds), including the effective
++    // 8-second Normal-mode boundary for its 7.5-second comparison threshold.
++    if(const auto i=impl_->receivedFrames.find(key);i!=impl_->receivedFrames.end()&&(observed-i->second)/1000<mode(static_cast<Speed>(frame.mode)).periodSeconds*.5)return;
++    impl_->receivedFrames[key]=observed;if(!enabled)return;
++    const auto now=observed+drift;const auto date=utc(now,"yyyy-MM-dd");std::string line;
++    if(impl_->receiveHeader||impl_->receiveDate!=date){
++        QString header;QTextStream out(&header);out<<q(utc(now))<<"  "<<qSetRealNumberPrecision(12)<<(dial/1.e6)<<" MHz  JS8";out.flush();line=s(header)+"\n";
++    }
++    line+=date+" "+formatted;impl_->append("ALL.TXT",line,true);impl_->receiveHeader=false;impl_->receiveDate=date;
++}
++void MessageStore::logDirected(const DirectedLog& record,std::int64_t now,std::int64_t dial,int selectedOffset,const std::string& eot){
++    const auto catalog=commandCatalog();if(record.from=="<....>"||record.to=="<....>"||std::none_of(catalog.begin(),catalog.end(),[&](const auto& spec){return spec.token==record.command;}))return;
++    std::string text=record.from+": "+record.to+record.command;
++    if(!record.extra.empty())text+=' '+record.extra;if(!record.text.empty())text+=' '+record.text;
++    if(record.bits&2){auto trimmed=q(text);while(!trimmed.isEmpty()&&trimmed.back().isSpace())trimmed.chop(1);text=s(trimmed)+' '+eot+' ';}
++    const auto line=utc(now)+"\t"+s(QLocale().toString(dial/1.e6,'f',6))+"\t"+std::to_string(selectedOffset)+"\t"+formatSignalReport(record.snr)+"\t"+text;
++    std::lock_guard lock(impl_->mutex);impl_->append("DIRECTED.TXT",line,true);
++}
++void MessageStore::clearLog(bool qsos){std::lock_guard lock(impl_->mutex);if(qsos){impl_->sql("DELETE FROM pro_qso_v1");exportLogs();}else{impl_->replace("ALL.TXT","");impl_->receiveHeader=true;}}
+ void MessageStore::logTransmit(const std::string& text,std::int64_t ms,std::int64_t dial,bool completed) {
+     std::lock_guard lock(impl_->mutex);impl_->append("ALL.TXT",utc(ms)+"  Transmitting "+s(QString::number(dial/1e6,'f',6))+" MHz JS8: "+oneLine(text)+(completed ? "" : " [HALTED / INCOMPLETE]"));
+ }
+--- a/pro/ui/MainFrame.cpp
++++ b/pro/ui/MainFrame.cpp
+@@ -684,7 +684,7 @@
+     const auto currentBand=bandForFrequency(station_.state().requestedDialHz);
+     if(currentBand!=activityBand_){if(preferences_.txPowerMemory){txLevels_[activityBand_]=audio_.attenuationDb;if(txLevels_.contains(currentBand))audio_.attenuationDb=txLevels_[currentBand];}if(preferences_.tunePowerMemory){tuneLevels_[activityBand_]=audio_.tuneAttenuationDb;if(tuneLevels_.contains(currentBand))audio_.tuneAttenuationDb=tuneLevels_[currentBand];}bandCache_[activityBand_]={std::move(bandActivity_),std::move(callActivity_)};auto& cached=bandCache_[currentBand];bandActivity_=cached.first;callActivity_=cached.second;clearSelectedStation();activityBand_=currentBand;if(bandTable_)renderActivities();}
+     if(autoSync_&&!multiDecode_&&station_.state().speed!=Speed::Normal&&station_.state().speed!=Speed::Slow)autoSync_=false;
+-    engine_.configure({station_.state(),audio_,multiDecode_,selectedCall_,rig_,autoSync_,preferences_.decodeAttempts,preferences_.mfi,!preferences_.avoidForcedIdentify,preferences_.filterFollow?-1:preferences_.filterCenter,preferences_.waterfallFps,preferences_.enhancedDecoder});
++    engine_.configure({station_.state(),audio_,multiDecode_,selectedCall_,rig_,autoSync_,preferences_.decodeAttempts,preferences_.mfi,!preferences_.avoidForcedIdentify,preferences_.filterFollow?-1:preferences_.filterCenter,preferences_.waterfallFps,preferences_.enhancedDecoder,preferences_.eot});
+     reportingService_.dialChanged(station_.state().requestedDialHz,station_.state().speed);
+     api_.rig(station_.state().requestedDialHz,automaticTxOffset_.value_or(station_.state().offsetHz),engine_.rigState().ptt,wxGetUTCTimeMillis().GetValue(),false);
+     if(!smokeTest_&&(appliedReporting_!=reportingSettings_||reportingStation_!=station_.state().settings)){reportingService_.configure(reportingSettings_,station_.state().settings);appliedReporting_=reportingSettings_;reportingStation_=station_.state().settings;}
+--- a/pro/tests/EncodeCli.cpp
++++ b/pro/tests/EncodeCli.cpp
+@@ -4,6 +4,10 @@
+ #include <QJsonDocument>
+ #include <QJsonObject>
+ #include <QJsonArray>
++#include <QDateTime>
++#include <QTimeZone>
++#include <QLocale>
++#include <QTextStream>
+ #include <iostream>
+ #ifdef JS8PRO_REFERENCE
+ #include "varicode.h"
+@@ -11,6 +15,7 @@
+ #include "JS8.hpp"
+ #include "commons.h"
+ #include "JS8Submode.hpp"
++#include "Radio.hpp"
+ struct dec_data dec_data{};
+ std::mutex fftw_mutex;
+ #else
+@@ -21,6 +26,28 @@
+     QCoreApplication app(argc,argv);std::string line;
+     while(std::getline(std::cin,line)) {
+         const auto o=QJsonDocument::fromJson(QByteArray::fromStdString(line)).object();QJsonArray output;
++#ifdef JS8PRO_REFERENCE
++        if(o["action"].toString()=="receive-log"){
++            // Independent oracle: unchanged upstream DecodedText/Radio/Varicode,
++            // plus the literal writeAllTxt/writeMsgTxt command-string assembly.
++            QLocale::setDefault(QLocale(o["locale"].toString("C")));
++            const auto date=QDateTime::fromMSecsSinceEpoch(o["now"].toInteger(),QTimeZone("UTC"));
++            const auto dial=o["dial"].toInteger();QString header;QTextStream stream(&header);
++            stream<<date.toString("yyyy-MM-dd hh:mm:ss")<<"  "<<qSetRealNumberPrecision(12)<<(dial/1.e6)<<" MHz  JS8"<<Qt::endl;
++            JS8::Event::Decoded event{o["utc"].toInt(),o["snr"].toInt(),float(o["dt"].toDouble()),float(o["offset"].toDouble()),o["packed"].toString().toStdString(),o["bits"].toInt(),float(o["quality"].toDouble(1)),o["mode"].toInt()};
++            DecodedText decoded(event);QJsonArray parts;for(const auto& part:decoded.directedMessage())parts.append(part);
++            QStringList texts{QString("%1: %2%3").arg(o["from"].toString()).arg(o["to"].toString()).arg(o["command"].toString())};
++            if(!o["extra"].toString().isEmpty())texts.append(o["extra"].toString());
++            if(!o["text"].toString().isEmpty())texts.append(o["text"].toString());
++            QString directed=texts.join(" ");if(o["last"].toBool())directed=QString("%1 %2 ").arg(Varicode::rstrip(directed)).arg(o["eot"].toString("♢"));
++            directed=date.toString("yyyy-MM-dd hh:mm:ss")+"\t"+Radio::frequency_MHz_string(Radio::Frequency(dial))+"\t"+QString::number(o["selectedOffset"].toInt())+"\t"+Varicode::formatSNR(o["commandSnr"].toInt())+"\t"+directed+"\n";
++            const auto previous=QDateTime::fromMSecsSinceEpoch(o["previousObserved"].toInteger(),QTimeZone("UTC"));
++            const auto observed=QDateTime::fromMSecsSinceEpoch(o["observed"].toInteger(),QTimeZone("UTC"));
++            const bool duplicate=previous.secsTo(observed)<.5*JS8::Submode::period(event.mode);
++            const QJsonObject result{{"header",header},{"frame",date.toString("yyyy-MM-dd")+" "+decoded.string()+" "+decoded.message()+"\n"},{"message",decoded.message()},{"parts",parts},{"duplicate",duplicate},{"buffered",parts.size()>=3&&Varicode::isCommandBuffered(parts[2].toString())},{"heartbeat",decoded.isHeartbeat()},{"cq",decoded.isAlt()},{"directed",directed}};
++            std::cout<<QJsonDocument(result).toJson(QJsonDocument::Compact).toStdString()<<std::endl;continue;
++        }
++#endif
+         const int speed=o["speed"].toInt();const bool identify=o["identify"].toBool(true),data=o["data"].toBool(false);
+ #ifdef JS8PRO_REFERENCE
+         const auto frames=Varicode::buildMessageFrames(o["call"].toString(),o["grid"].toString().left(4),o["selected"].toString(),o["text"].toString().toUpper(),identify,data,speed);
+--- a/pro/tests/ReceiveLogTests.cpp
++++ b/pro/tests/ReceiveLogTests.cpp
+@@ -0,0 +1,137 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#include "messaging/Messaging.h"
++#include <QCoreApplication>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QJsonArray>
++#include <QLocale>
++#include <QProcess>
++#include <chrono>
++#include <filesystem>
++#include <fstream>
++#include <iostream>
++using namespace js8pro;
++namespace {
++void require(bool ok,const char* why){if(!ok){std::cerr<<why<<'\n';std::exit(1);}}
++std::string bytes(const std::filesystem::path& p){std::ifstream in(p,std::ios::binary);return {std::istreambuf_iterator<char>(in),{}};}
++QString q(const std::string& s){return QString::fromStdString(s);}
++std::string str(const QJsonValue& v){return v.toString().toStdString();}
++struct Temp {std::filesystem::path path=std::filesystem::temp_directory_path()/("pro-rx-log-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));~Temp(){std::filesystem::remove_all(path);}};
++struct Reference {
++    QProcess process;
++    explicit Reference(const QString& path){process.start(path,{});require(process.waitForStarted(),"Reference formatter did not start");}
++    ~Reference(){process.closeWriteChannel();process.waitForFinished(30000);}
++    QJsonObject ask(const JS8::Event::Decoded& f,std::int64_t now,const MessagingContext& c,const DirectedLog& d={},const char* locale="C",std::int64_t previous=0){
++        QJsonObject input{{"action","receive-log"},{"locale",locale},{"now",qlonglong(now+c.station.driftMs)},{"dial",qlonglong(c.station.requestedDialHz)},{"selectedOffset",c.station.offsetHz},{"utc",f.utc},{"snr",f.snr},{"dt",f.xdt},{"offset",f.frequency},{"packed",q(f.data)},{"bits",f.type},{"quality",f.quality},{"mode",f.mode},{"from",q(d.from)},{"to",q(d.to)},{"command",q(d.command)},{"extra",q(d.extra)},{"text",q(d.text)},{"last",bool(d.bits&2)},{"eot",q(c.eot)},{"commandSnr",d.snr}};
++        input["observed"]=qlonglong(now);input["previousObserved"]=qlonglong(previous);
++        const auto line=QJsonDocument(input).toJson(QJsonDocument::Compact)+'\n';require(process.write(line)==line.size(),"Reference input write failed");process.waitForBytesWritten();
++        while(!process.canReadLine())require(process.waitForReadyRead(30000),"Reference formatter response missing");
++        const auto output=QJsonDocument::fromJson(process.readLine());require(output.isObject(),"Reference returned invalid JSON");return output.object();
++    }
++};
++MessagingContext context(){MessagingContext c;c.station.settings={"N0CALL","EM73AA","DIPOLE","READY"};c.station.offsetHz=1937;return c;}
++JS8::Event::Decoded event(const WireFrame& f,Speed speed,int index=0){return {123400+index,-7-index,.2f+index*.1f,1500.75f,f.packed,f.bits,1.f,int(speed)};}
++const auto start=*parseUtc("2026-12-31 12:34:56");
++void frameFormat(Reference& ref){
++    Temp temp;MessagingService service(91);service.open(temp.path.string());auto c=context();std::string expected;int index=0;
++    for(const auto& m:modes){
++        const auto frames=encodeMessage({"K1ABC","FN31",{},{}},"N0CALL MSG HELLO WORLD FROM CAMP WITH  TWO SPACES",m.speed);
++        require(frames.size()>2,"Fixture did not produce partial frames");
++        for(const auto& wire:frames){auto f=event(wire,m.speed,index++);const auto now=start+index*60000;const auto original=ref.ask(f,now,c);
++            if(expected.empty())expected+=str(original["header"]);expected+=str(original["frame"]);
++            service.receiveFrame(f,c,now);require(bytes(temp.path/"ALL.TXT")==expected,"ALL.TXT frame bytes differ from original DecodedText/writeAllTxt");
++            auto duplicate=f;duplicate.type^=1;duplicate.frequency=3100;
++            const auto boundary=m.speed==Speed::Normal?8000:m.periodSeconds*500;
++            require(ref.ask(duplicate,now+boundary-1,c,{},"C",now)["duplicate"].toBool(),"Original duplicate-window fixture changed");
++            service.receiveFrame(duplicate,c,now+boundary-1);require(bytes(temp.path/"ALL.TXT")==expected,"Log dedupe incorrectly depends on bits or frequency");
++            const auto later=now+boundary;require(!ref.ask(f,later,c,{},"C",now)["duplicate"].toBool(),"Original duplicate boundary fixture changed");
++            service.receiveFrame(f,c,later);expected+=str(ref.ask(f,later,c)["frame"]);
++            require(bytes(temp.path/"ALL.TXT")==expected,"Half-period duplicate boundary differs from upstream");
++        }
++    }
++    auto f=JS8::Event::Decoded{235959,-33,-1.25f,701.9f,"NOT A FRAME!",3,.1f,0};c.station.driftMs=2500;
++    const auto midnight=*parseUtc("2026-12-31 23:59:59");auto original=ref.ask(f,midnight,c);service.receiveFrame(f,c,midnight);
++    expected+=str(original["header"])+str(original["frame"]);require(bytes(temp.path/"ALL.TXT")==expected,"Midnight/drift header or unknown low-confidence frame differs from upstream");
++    MessageEngine parser;require(!parser.accept(f,midnight),"Unknown-frame fixture unexpectedly parsed");
++    c.station.requestedDialHz=7078000;f.data=encodeMessage({"K1ABC","FN31",{},{}},"N0CALL SNR?",Speed::Normal).front().packed;
++    service.receiveFrame(f,c,midnight+60000);expected+=str(ref.ask(f,midnight+60000,c)["frame"]);require(bytes(temp.path/"ALL.TXT")==expected,"Retune invented an extra receive header");
++    service.store()->clearLog(false);service.receiveFrame(f,c,midnight+120000);original=ref.ask(f,midnight+120000,c);
++    require(bytes(temp.path/"ALL.TXT")==str(original["header"])+str(original["frame"]),"Erase ALL.TXT did not restore its upstream header");
++    require(!std::filesystem::exists(temp.path/"DIRECTED.TXT"),"Raw frames produced assembled directed records");
++}
++void directedFormat(Reference& ref){
++    struct Case {std::string from,message,to,command,extra,text;};
++    const std::vector<Case> cases{
++        {"K1ABC","N0CALL SNR?","N0CALL"," SNR?",{},{}},
++        {"K1ABC","N0CALL SNR -12","N0CALL"," SNR","-12",{}},
++        {"K1ABC","N0CALL INFO?","N0CALL"," INFO?",{},{}},
++        {"K1ABC","N0CALL MSG HELLO WORLD FROM CAMP WITH  TWO SPACES","N0CALL"," MSG",{},"HELLO WORLD FROM CAMP WITH  TWO SPACES"},
++        {"K1ABC/P","N0CALL MSG HELLO WORLD FROM CAMP","N0CALL"," MSG",{},"HELLO WORLD FROM CAMP"},
++        {"K1ABC","N0CALL/P MSG HELLO WORLD FROM CAMP","N0CALL/P"," MSG",{},"HELLO WORLD FROM CAMP"},
++        {"K1ABC","CQ CQ CQ FN31","@ALLCALL"," CQ",{},{}},
++        {"K1ABC","HEARTBEAT FN31","@HB"," HEARTBEAT",{},{}},
++        {"K1ABC","N0CALL SNR? HELLO WORLD","N0CALL"," SNR?",{},"HELLO WORLD"}};
++    for(const auto& m:modes)for(const auto& fixture:cases){
++        Temp temp;MessagingService service(92);service.open(temp.path.string());auto c=context();c.eot="✓";c.station.driftMs=-1750;
++        MessageEngine parser;const auto frames=encodeMessage({fixture.from,"FN31",{},{}},fixture.message,m.speed);
++        std::string expected;int records=0,headerSnr=0;bool foundHeader=false,buffered=false;std::string cqText;
++        for(std::size_t i=0;i<frames.size();++i){auto f=event(frames[i],m.speed,int(i));const auto now=start+std::int64_t(i)*m.periodSeconds*1000;const auto decoded=ref.ask(f,now,c);
++            if(decoded["heartbeat"].toBool()||decoded["parts"].toArray().size()>=3){headerSnr=f.snr;foundHeader=true;buffered=decoded["buffered"].toBool();if(fixture.command==" CQ")cqText=str(decoded["message"]);}
++            service.receiveFrame(f,c,now);auto a=parser.accept(f,now);require(a.has_value(),"Valid directed fixture failed assembly");
++            if(a->directedLog){
++                require(foundHeader,"Directed record appeared before original header");const auto& record=*a->directedLog;
++                require(record.from==fixture.from&&record.to==fixture.to&&record.command==fixture.command,"Directed log identity/command metadata differs from fixture");
++                if(record.extra!=fixture.extra||record.text!=(fixture.command==" CQ"?cqText:fixture.text))std::cerr<<"Fixture "<<fixture.message<<" mode="<<int(m.speed)<<" extra=["<<record.extra<<"] text=["<<record.text<<"]\n";
++                require(record.extra==fixture.extra&&record.text==(fixture.command==" CQ"?cqText:fixture.text),"Directed payload/extras differ from original command construction");
++                require(record.snr==headerSnr,"Buffered log used final data-frame SNR instead of command-header SNR");
++                DirectedLog known{fixture.from,fixture.to,fixture.command,fixture.extra,fixture.command==" CQ"?cqText:fixture.text,headerSnr,record.bits};
++                if(buffered)require(record.bits&2,"Buffered command logged before completion");
++                expected+=str(ref.ask(f,now,c,known)["directed"]);++records;
++            }
++            service.receiveDirectedLog(*a,c,now);service.receive(*a,c,now);
++            require(bytes(temp.path/"DIRECTED.TXT")==expected,"DIRECTED.TXT bytes differ from original writeMsgTxt");
++        }
++        require(records==1,"Directed command omitted or logged more than once");
++    }
++    // Locale applies to MHz in DIRECTED.TXT, not the raw frame spacing/DT fields.
++    Temp temp;MessagingService service(93);service.open(temp.path.string());auto c=context();auto f=event(encodeMessage({"K1ABC","FN31",{},{}},"N0CALL SNR?",Speed::Normal).front(),Speed::Normal);
++    DirectedLog record{"K1ABC","N0CALL"," SNR?",{},{},50,3};Activity a;a.directedLog=record;
++    QLocale::setDefault(QLocale("de_DE"));service.receiveDirectedLog(a,c,start);
++    require(bytes(temp.path/"DIRECTED.TXT")==str(ref.ask(f,start,c,record,"de_DE")["directed"]),"Directed locale or clamped/signed SNR differs from upstream");QLocale::setDefault(QLocale::c());
++    record.command=" INFO";record.text="VALUE WITH  TWO SPACES \t\n\xc2\xa0";a.directedLog=record;
++    const auto previous=bytes(temp.path/"DIRECTED.TXT");service.receiveDirectedLog(a,c,start+1000);
++    require(bytes(temp.path/"DIRECTED.TXT")==previous+str(ref.ask(f,start+1000,c,record)["directed"]),"Directed whitespace or Unicode end trimming differs from upstream");
++}
++void gates(Reference& ref){
++    Temp temp;MessagingService service(94);service.open(temp.path.string());auto c=context();auto settings=service.settings();settings.writeLogs=false;service.configure(settings,start);
++    const auto frames=encodeMessage({"K1ABC","FN31",{},{}},"N0CALL MSG HELLO WORLD FROM CAMP",Speed::Normal);auto f=event(frames.front(),Speed::Normal);
++    Activity suppressed;suppressed.directedLog=DirectedLog{"K1ABC","N0CALL"," SNR?",{},{},-12,3};service.receiveDirectedLog(suppressed,c,start);
++    require(!std::filesystem::exists(temp.path/"DIRECTED.TXT"),"Disabled logging appended a directed record");
++    service.receiveFrame(f,c,start);settings.writeLogs=true;service.configure(settings,start);service.receiveFrame(f,c,start+1);
++    require(!std::filesystem::exists(temp.path/"ALL.TXT"),"Enabling logs reprinted a suppressed duplicate");
++    service.receiveFrame(f,c,start+20000,true);auto replay=c;replay.replay=true;service.receiveFrame(f,replay,start+20000);
++    require(!std::filesystem::exists(temp.path/"ALL.TXT"),"Replay appended raw receive log or polluted live cache");
++    service.receiveFrame(f,c,start+20000);auto original=ref.ask(f,start+20000,c);require(bytes(temp.path/"ALL.TXT")==str(original["header"])+str(original["frame"]),"Live logging failed after disabled/replay input");
++    // Corrupt the final CRC-bearing data while retaining a valid data frame.
++    auto broken=frames;broken.back().packed=encodeMessage({"K1ABC","FN31",{},{}},"BAD",Speed::Normal,{},false,true).back().packed;
++    std::string rawExpected=bytes(temp.path/"ALL.TXT");MessageEngine parser;int records=0;for(std::size_t i=0;i<broken.size();++i){auto d=event(broken[i],Speed::Normal,int(i));const auto t=start+60000+int(i)*15000;
++        rawExpected+=str(ref.ask(d,t,c)["frame"]);
++        service.receiveFrame(d,c,t);if(auto a=parser.accept(d,t)){records+=a->directedLog.has_value();service.receiveDirectedLog(*a,c,t);service.receive(*a,c,t);}}
++    require(bytes(temp.path/"ALL.TXT")==rawExpected,"Bad-checksum raw frames were dropped or replaced with assembled text");
++    require(records==0&&!std::filesystem::exists(temp.path/"DIRECTED.TXT"),"Bad-checksum message entered directed log");
++    require(service.store()->unreadCount()==0,"Bad-checksum message reached inbox");
++    // A failed log destination must not be a dependency of policy/inbox work.
++    Temp failed;MessagingService recover(95);recover.open(failed.path.string());std::filesystem::create_directory(failed.path/"ALL.TXT");std::filesystem::create_directory(failed.path/"DIRECTED.TXT");
++    MessageEngine assembly;int failures=0;for(std::size_t i=0;i<frames.size();++i){auto d=event(frames[i],Speed::Normal,int(i));const auto t=start+int(i)*15000;
++        try{recover.receiveFrame(d,c,t);}catch(const std::exception&){++failures;}
++        if(auto a=assembly.accept(d,t)){try{recover.receiveDirectedLog(*a,c,t);}catch(const std::exception&){++failures;}recover.receive(*a,c,t);}}
++    require(failures>1&&recover.store()->unreadCount()==1,"Log write failure blocked compatible message/inbox processing");
++    std::filesystem::remove_all(failed.path/"ALL.TXT");std::filesystem::remove_all(failed.path/"DIRECTED.TXT");
++    recover.receiveFrame(f,c,start+300000);require(std::filesystem::exists(failed.path/"ALL.TXT"),"Raw log did not recover after destination repair");
++    Activity a;a.directedLog=DirectedLog{"K1ABC","N0CALL"," SNR?",{},{},-12,3};a.replay=true;recover.receiveDirectedLog(a,c,start);
++    require(!std::filesystem::exists(failed.path/"DIRECTED.TXT"),"Replay appended directed log");
++}
++}
++int main(int argc,char** argv){QCoreApplication app(argc,argv);require(argc==3,"Need reference formatter and case");QLocale::setDefault(QLocale::c());Reference ref(QString::fromLocal8Bit(argv[1]));const std::string which=argv[2];
++    if(which=="frame-format")frameFormat(ref);else if(which=="directed-format")directedFormat(ref);else if(which=="gates-recovery")gates(ref);else require(false,"Unknown case");std::cout<<which<<": PASS\n";
++}

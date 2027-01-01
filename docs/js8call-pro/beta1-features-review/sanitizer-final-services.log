@@ -1,0 +1,7 @@
+Test project $WORKSPACE/pro/build-sanitize
+    Start 1: offline-online-features
+1/1 Test #1: offline-online-features ..........   Passed    0.68 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.68 sec

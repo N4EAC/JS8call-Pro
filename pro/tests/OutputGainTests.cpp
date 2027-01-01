@@ -41,7 +41,7 @@ void live(bool tune){
     require(engine.execute({Operation::EnableTransmitter,1}).ok,"mock gain output did not arm");
     require(engine.execute(tune?Command{Operation::Tune,1}:Command{Operation::Send,0,"HELLO"}).ok,"mock gain message did not start");
     until([&]{std::lock_guard lock(state->mutex);return state->first;},"mock output received no samples");
-    if(tune)cfg.audio.tuneAttenuationDb=-24;else cfg.audio.attenuationDb=-24;
+    if(tune)cfg.audio.tuneGainDb=-12;else cfg.audio.txGainDb=-12;
     engine.configure(cfg);
     {std::lock_guard lock(state->mutex);state->release=true;}state->ready.notify_all();
     until([&]{std::lock_guard lock(state->mutex);return state->peaks.size()>=6;},"live output stalled after gain change");
@@ -53,6 +53,7 @@ void live(bool tune){
 }
 }
 int main(){try{
+    require(effectiveOutputDb(-12,0)==-12&&effectiveOutputDb(-12,6)==-6&&effectiveOutputDb(-12,-6)==-18&&effectiveOutputDb(-12,24)==0&&effectiveOutputDb(-60,-24)==-60,"relative trim/full-scale bounds changed saved base levels");
     OutputGain gain;std::vector<float> source(480,.5f),out(480);
     gain.apply(source,out);require(source==out,"unchanged gain is not bit-exact");
     gain.targetDb(-12);gain.apply(source,out);

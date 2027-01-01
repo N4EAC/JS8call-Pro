@@ -147,6 +147,14 @@ int MessagingService::heartbeatOffset(const MessagingContext& c,std::int64_t now
     for(int i=0;i<slots;++i){const int hz=minimum+random_()%(maximum-minimum);if(offsetFree(hz,c,now))return hz;}
     return minimum;
 }
+void MessagingService::receiveFrame(const JS8::Event::Decoded& frame,const MessagingContext& c,std::int64_t now,bool replay){
+    if(replay||c.replay)return;std::lock_guard lock(mutex_);
+    store_->logReceiveFrame(frame,receiveFrameLogText(frame),now,c.station.requestedDialHz,c.station.driftMs,settings_.writeLogs);
+}
+void MessagingService::receiveDirectedLog(const Activity& a,const MessagingContext& c,std::int64_t now){
+    if(a.replay||c.replay||a.missingFrame||!a.directedLog)return;std::lock_guard lock(mutex_);
+    if(settings_.writeLogs)store_->logDirected(*a.directedLog,now+c.station.driftMs,c.station.requestedDialHz,c.station.offsetHz,c.eot);
+}
 void MessagingService::receive(const Activity& a,const MessagingContext& c,std::int64_t now) {
     if(a.replay)return;std::lock_guard lock(mutex_);
     const auto mine=upper(c.station.settings.callsign);
@@ -164,7 +172,6 @@ void MessagingService::receive(const Activity& a,const MessagingContext& c,std::
     if(a.to==mine||a.to==baseCall(mine)){directedOffsets_.erase(a.offsetHz/10*10);directedOffsets_.erase(a.offsetHz/10*10+10);}
     if(!a.checksumValid||!a.sequenceValid||a.from=="<....>"||a.to=="<....>")return;
     const auto key=identity(a);if(seen_.contains(key))return;seen_[key]=now;std::erase_if(seen_,[&](const auto& x){return x.second+3600000<now;});
-    if(settings_.writeLogs)store_->logActivity(a,c.station.requestedDialHz);
     if(!validCallsign(a.from)||baseCall(a.from)==baseCall(mine))return;
     auto heard=a;heard.dialHz=c.station.requestedDialHz;if(heard.grid.empty())if(const auto old=heard_.find(a.from);old!=heard_.end())heard.grid=old->second.grid;heard_[a.from]=heard;
     const bool all=a.to=="@ALLCALL"||a.to=="@HB",toMe=a.to==mine||a.to==baseCall(mine),toGroup=contains(settings_.groups,a.to);

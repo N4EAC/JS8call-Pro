@@ -1,24 +1,13 @@
 # JS8call Pro BETA 1 — 0.21.5
 
-Current revision: **v0.21.5-beta.1.5**, optimized Release. Earlier source tags and releases remain available.
+Current revision: **v0.21.5-beta.1.7**, optimized Release. Earlier published tags and releases remain available.
 
-## Parity corrections
+This update adds GRAY with matching VU/knobs, saved normal window geometry/position, a permanent right-side audio column, cached waterfall rendering, centered relative TX trim, separate user/radio profiles, notification WAV previews, GitHub issue reporting, updates and scheduled weather drafts. It includes the upstream raw-frame and directed-command receive-log corrections. [Features and limitations](js8call-pro/BETA-1.7.md), [receive-log comparison](js8call-pro/RECEIVE-LOG-PARITY.md).
 
-- Dynamic API Grid/Info/Status values remain separate from configured settings. Empty values fall back independently; disabled updates stay inactive; enabling clears stale dynamic location. Settings editing uses saved values and retains active overrides without persisting them.
-- Original-settings import retains the simultaneous-decoder preference, including named configurations. Genuine INI true/false flags no longer become false through failed numeric conversion; legacy numeric/custom-enum flags remain supported.
-- `<MYCQ>` applies the same trimmed legacy CQ normalization before nested macro expansion. An empty macro remains empty, while a CQ action retains its upstream default template.
-- Interrupted-TX logs use the text actually started, not the unsent draft suffix. Pre-key cancellations do not write TX entries. AGN and delivery completion rules remain unchanged.
+**39/39 offline regressions passed in optimized Release, Debug and ASan/UBSan**. Final service checks additionally cover minimum-macOS update gating. Native LIGHT/DARK/GRAY checks, Debug and sanitizer UI checks passed. The first sanitizer attempt encountered emulator/timing failures during a documented 931-second host sleep; a complete rerun with temporary idle-sleep prevention and lower parallelism passed. Both attempts are retained. [Validation](validation.json), [logs](js8call-pro/beta1-features-review/).
 
-[Detailed comparison and remaining limits](js8call-pro/BETA-1-PARITY-REVIEW-2.md).
+The portable ZIP passes strict signature, app identity, arm64 architecture and minimum-macOS checks; its code section matches the tested optimized app. The local Pro-only installation preserved all five saved profile files byte-for-byte, including preferred Band/Calls widths and RX split, and left Pro closed. CW ID remains inactive. No other app, real radio or physical audio device was used or modified. [Installation record](installation.json).
 
-## Verification and installation
+Weather automation prepares drafts for review; it does not arm TX or answer on-air queries in this initial implementation. Issue submission requires a session-only GitHub token, public-report consent and a final preview. Automatic checks include prereleases; update installation requires approval and an idle transmitter, verifies the repository asset digest/bundle and relaunches Pro with CAT/RX/TX stopped. The temporary previous app is removed after successful startup; failed startup rolls back. Production self-update, public issue submission, live notification playback and physical RF are not part of offline validation.
 
-**35/35 offline regressions passed in optimized Release, Debug and ASan/UBSan**. Leak detection is disabled for system/framework allocations. The production native UI checks passed in optimized and sanitizer builds, covering API fallback/enable/clear behavior, settings editing, themes and panel preservation. Import tests include a separate-process writer using original Qt types; packed-frame and recorded-decoder parity contracts remain in the full suite. [Validation](validation.json).
-
-The portable ZIP passes strict deep signature checks and its executable code matches the tested optimized build. The local installation preserved all five profile files, including settings and panel-width preferences, retained the prior Pro bundle and left Pro closed. No other application was modified, real radio connected or RF transmitted. [Installation record](installation.json).
-
-## Retained behavior and limits
-
-The previous LIGHT/DARK audio controls, live chat, receive routing, four JS8 speeds, icon and messaging/telemetry corrections remain included. Panel-sizing code, audio/TCI transport and modem/wire encoding are unchanged. CW identification remains inactive.
-
-This remains an unofficial GPL-3.0-or-later beta with incomplete application/platform/field parity. Pro receive logs still use assembled records rather than upstream's per-frame ALL.TXT format. Physical CAT/PTT/RF audio, every server and overnight operation remain unverified. The app is macOS arm64, declared minimum 27.3, ad-hoc signed without Developer ID signing or notarization. Exact tagged source, dependency notices/source recipes and checksums accompany the download.
+The distribution is **macOS arm64, minimum macOS 27.3**, ad-hoc signed without Developer ID/notarization. Other platforms and full field parity remain unverified. The tested 0.21.5 TCI transport/modem, four speeds and prior BETA 1 fixes remain included. Existing logs are appended without conversion.

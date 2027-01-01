@@ -53,7 +53,8 @@ public:
     std::string messageJson(std::int64_t) const;
     void exportLogs();
     void clearLog(bool qsos);
-    void logActivity(const Activity&,std::int64_t dialHz);
+    void logReceiveFrame(const JS8::Event::Decoded&,const std::string& formatted,std::int64_t observedMs,std::int64_t dialHz,int driftMs=0,bool enabled=true);
+    void logDirected(const DirectedLog&,std::int64_t utcMs,std::int64_t dialHz,int selectedOffset,const std::string& eot);
     void logTransmit(const std::string&,std::int64_t utcMs,std::int64_t dialHz,bool completed);
     const std::string& directory() const;
     static std::string adif(const QsoEntry&);

@@ -3,7 +3,9 @@
 #include <string>
 #include <array>
 namespace js8pro {
-enum class UiTheme { Light, Dark };
+enum class UiTheme { Light, Dark, Gray };
+const char* themeName(UiTheme);
+UiTheme parseTheme(const std::string&);
 struct UiPreferences {
     UiTheme theme = UiTheme::Light;
     int receivePoints = 12, sendPoints = 12, activityPoints = 11;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bundle local non-system Mach-O dependencies. No downloads or source mutations."""
-import argparse, json, os, re, shutil, subprocess
+import argparse, json, os, re, shutil, subprocess, plistlib
 from pathlib import Path
 
 def run(*args):
@@ -100,6 +100,9 @@ def main():
                         target=folder/candidate.relative_to(root);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(candidate,target)
     (resources/'bundled-libraries.json').write_text(json.dumps(manifest,indent=2)+'\n')
     (resources/'DISTRIBUTION.txt').write_text('JS8call Pro local macOS development distribution.\nDependencies bundled from this workstation; see bundled-libraries.json.\nDerived from JS8Call/WSJT-X under GPL-3.0-or-later; source and original notices accompany the project.\nAd-hoc signature; no notarization or Developer ID identity is implied.\n')
+    versions=[v for _,target in pending for v in re.findall(r'\bminos (\d+(?:\.\d+)+)',run('otool','-l',target))]
+    if not versions:raise RuntimeError('Cannot determine the bundled minimum macOS version.')
+    plist=dst/'Contents/Info.plist';info=plistlib.loads(plist.read_bytes());info['LSMinimumSystemVersion']=max(versions,key=lambda v:tuple(map(int,v.split('.'))));plist.write_bytes(plistlib.dumps(info))
     run('codesign','--force','--deep','--sign','-',dst);run('codesign','--verify','--deep','--strict',dst)
     print(f'Bundled {len(pending)-1} non-system libraries/framework binaries in {dst}')
 if __name__=='__main__':main()

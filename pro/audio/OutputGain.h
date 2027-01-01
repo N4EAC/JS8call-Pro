@@ -4,6 +4,7 @@
 #include <cmath>
 #include <span>
 namespace js8pro {
+inline int effectiveOutputDb(int base,int trim){return std::clamp(base+std::clamp(trim,-24,24),-60,0);}
 // Waveforms retain their queued base level. Apply the live level difference
 // immediately before the output transport; a 5ms ramp avoids knob-step clicks.
 class OutputGain {

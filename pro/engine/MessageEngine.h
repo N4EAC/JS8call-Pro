@@ -6,6 +6,10 @@
 #include <deque>
 
 namespace js8pro {
+struct DirectedLog {
+    std::string from,to,command,extra,text;
+    int snr=0,bits=0;
+};
 struct Activity {
     std::uint64_t messageId = 0;
     std::int64_t utcMs = 0, lastUtcMs = 0;
@@ -23,6 +27,7 @@ struct Activity {
     std::int64_t observedMs=0;
     bool missingFrame=false;
     bool compoundBuffered=false; // Transient receive assembly; not a profile setting.
+    std::optional<DirectedLog> directedLog; // Transient command record; not UI/session text.
 };
 class MessageEngine {
 public:
@@ -34,6 +39,9 @@ private:
         Activity activity;
         std::string payload,heartbeatDisplay;
         std::deque<std::string> compounds;
+        std::optional<DirectedLog> logCommand;
+        std::string logData;
+        bool logBuffered=false,logEmitted=false;
         std::int64_t lastMs = 0;
     };
     std::map<std::pair<int,int>, Buffer> buffers_;

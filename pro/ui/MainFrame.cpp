@@ -1,3 +1,4 @@
+#include <wx/display.h>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/Version.h"
 #include "ui/MainFrame.h"
@@ -14,6 +15,7 @@
 #include "ui/ConsoleButton.h"
 #include "core/Frequency.h"
 #include "core/Profiles.h"
+#include "core/UserProfiles.h"
 #include "core/PanelLayout.h"
 #include "core/ReceiveView.h"
 #include "import/OriginalImport.h"
@@ -66,7 +68,7 @@ enum Id {
     ClearBand, ClearCalls, ClearRx, ClearAll, FocusReply, FocusRx, FocusBand,
     FocusCalls, ModeNormal, ModeFast, ModeTurbo, ModeSlow, Halt, ResetFrames,
     Tooltips, Copyright, Inbox, BandColumns, CallColumns, MonitorRx, Transmitter,
-    ReplayAudio, MultiDecode, EnhancedRx, LightTheme, DarkTheme, ConsoleFonts, ConnectRig, DisconnectRig, TuneRig, MessageAuto, MessageHb, MessageAck, RepeatCq, PendingMessages, SavedEditor, LogDirectory, ViewLogbook, HeartbeatNow, CqNow, ReportingSpot, ShowHeartbeats, SortBand, SortCalls, EraseAllLog, EraseQsoLog, WaterfallDisplay, UpstreamReleases, Configurations, SaveAudio, BandHopping, HoppingEnabled, ImportOriginal, Shortcuts, AddStation
+    ReplayAudio, MultiDecode, EnhancedRx, LightTheme, DarkTheme, GrayTheme, ConsoleFonts, ConnectRig, DisconnectRig, TuneRig, MessageAuto, MessageHb, MessageAck, RepeatCq, PendingMessages, SavedEditor, LogDirectory, ViewLogbook, HeartbeatNow, CqNow, ReportingSpot, ShowHeartbeats, SortBand, SortCalls, EraseAllLog, EraseQsoLog, WaterfallDisplay, UpstreamReleases, Configurations, SaveAudio, BandHopping, HoppingEnabled, ImportOriginal, Shortcuts, AddStation, UserProfiles, ReportIssue, CheckUpdates, WeatherBulletin
 };
 wxPanel* surface(wxWindow* parent) {
     auto* panel = new wxPanel(parent);
@@ -135,9 +137,9 @@ wxDataViewListCtrl* table(wxWindow* parent, std::initializer_list<wxString> titl
 }
 }
 
-MainFrame::MainFrame(bool smokeTest,const wxString& profileRoot,const wxString& configuration,std::function<void(wxString)> switchProfile,const wxString& baseRoot,std::function<void(wxString)> switchRig)
-    : wxFrame(nullptr, wxID_ANY, "JS8call Pro"), smokeTest_(smokeTest),profileRoot_(profileRoot),configuration_(configuration),baseRoot_(baseRoot),switchRig_(std::move(switchRig)),switchProfile_(std::move(switchProfile)) {
-    if(!configuration.empty())SetTitle("JS8call Pro — "+configuration);
+MainFrame::MainFrame(bool smokeTest,const wxString& profileRoot,const wxString& configuration,std::function<void(wxString)> switchProfile,const wxString& baseRoot,std::function<void(wxString)> switchRig,const wxString& usersRoot,std::function<void(wxString,wxString)> switchUserRadio)
+    : wxFrame(nullptr, wxID_ANY, JS8PRO_TITLE), smokeTest_(smokeTest),profileRoot_(profileRoot),configuration_(configuration),baseRoot_(baseRoot),usersRoot_(usersRoot),switchUserRadio_(std::move(switchUserRadio)),switchRig_(std::move(switchRig)),switchProfile_(std::move(switchProfile)) {
+    if(!configuration.empty())SetTitle(wxString(JS8PRO_TITLE)+" — "+configuration);
     SetFont(wxFontInfo(11));
     SetBackgroundColour(wxColour(242, 243, 245));
     SetForegroundColour(wxColour(28, 33, 40));
@@ -190,9 +192,6 @@ MainFrame::MainFrame(bool smokeTest,const wxString& profileRoot,const wxString& 
     layout->Add(buildOperatingControls(root_), 0, wxEXPAND | wxALL, FromDIP(8));
     activitiesPane_ = buildActivities(root_);
     layout->Add(activitiesPane_,1,wxEXPAND|wxLEFT|wxRIGHT,FromDIP(8));
-    layout->Add(new wxStaticLine(root_), 0, wxEXPAND);
-    waterfallPane_ = buildWaterfall(root_);
-    waterfallPane_->SetMinSize(FromDIP(wxSize(-1,216)));layout->Add(waterfallPane_,0,wxEXPAND|wxALL,FromDIP(6));
     root_->SetSizer(layout);
     root_->Bind(wxEVT_SIZE,[this](wxSizeEvent& e){schedulePanelFit();e.Skip();});
     auto* frameLayout = new wxBoxSizer(wxVERTICAL); frameLayout->Add(root_, 1, wxEXPAND); SetSizer(frameLayout);
@@ -206,11 +205,14 @@ MainFrame::MainFrame(bool smokeTest,const wxString& profileRoot,const wxString& 
         if(menu){keyboardCommand(menu);return;}
         e.Skip();
     });
+    const auto rememberGeometry=[this]{if(layoutReady_&&!IsMaximized()&&!IsIconized()){normalPosition_=GetPosition();normalClientSize_=GetClientSize();}};
+    Bind(wxEVT_MOVE,[rememberGeometry](wxMoveEvent& e){rememberGeometry();e.Skip();});
+    Bind(wxEVT_SIZE,[rememberGeometry](wxSizeEvent& e){rememberGeometry();e.Skip();});
     Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent& e) {
         timer_.Stop();receivePrinterTimer_.Stop();if(replyConfirmation_)replyConfirmation_->withdraw(); engine_.stop();
         if (!smokeTest_){sessionSave();saveSettings();} e.Skip();
     });
-    configureEngine(); renderActivities();renderTranscript();refreshState(); applyFonts(); setTheme(preferences_.theme); tick(); Centre();
+    configureEngine(); renderActivities();renderTranscript();refreshState(); applyFonts(); setTheme(preferences_.theme); tick(); if(smokeTest_)Centre();
     for (auto [window, panel] : std::initializer_list<std::pair<wxWindow*,int>>{
         {receive_,0},{composer_,1},{bandTable_,2},{callTable_,2}}) {
         window->SetToolTip("Ctrl/Cmd + mouse wheel or +/- resizes console text. Sizes are also in Settings → UI.");
@@ -232,6 +234,8 @@ void MainFrame::buildMenus() {
     auto* file = new wxMenu;
     file->Append(wxID_PREFERENCES, "&Settings...\tF2");
     file->Append(ImportOriginal,"Import Original JS8Call Settings and History...")->Enable(!smokeTest_);
+    file->Append(WeatherBulletin,"Weather Bulletin...")->Enable(!smokeTest_);
+    file->Append(UserProfiles,"User / Radio Profiles...")->Enable(!smokeTest_);
     file->Append(Configurations,"Configurations...")->Enable(!smokeTest_&&static_cast<bool>(switchProfile_));
     file->Append(SaveAudio,"Save Last Receive Audio...");
     file->Append(ReplayAudio, "Open Recorded Audio...\tCtrl+O");
@@ -249,7 +253,7 @@ void MainFrame::buildMenus() {
         view->AppendCheckItem(entry.first, entry.second)->Check(entry.first != TimingControls);
     }
     view->AppendCheckItem(Fullscreen, "Show Fullscreen\tF11");
-    auto* themes = new wxMenu; themes->AppendRadioItem(LightTheme,"LIGHT"); themes->AppendRadioItem(DarkTheme,"DARK");
+    auto* themes = new wxMenu; themes->AppendRadioItem(LightTheme,"LIGHT"); themes->AppendRadioItem(DarkTheme,"DARK"); themes->AppendRadioItem(GrayTheme,"GRAY");
     view->AppendSubMenu(themes,"Theme"); view->Append(ConsoleFonts,"Console Fonts...");
     view->Append(ResetFrames, "Reset Frame Sizes");
     view->Append(WaterfallDisplay,"Waterfall Display Settings...");
@@ -294,6 +298,7 @@ void MainFrame::buildMenus() {
     bar->Append(window, "&Window");
     auto* help = new wxMenu;
     help->Append(Shortcuts,"Keyboard Shortcuts...\tF1");
+    help->Append(ReportIssue,"Report an Issue...")->Enable(!smokeTest_);help->Append(CheckUpdates,"Check for Updates...")->Enable(!smokeTest_);
     help->Append(wxID_ABOUT, "About JS8call Pro"); help->Append(Copyright, "Copyright Notice");
     help->Append(UpstreamReleases,"Upstream releases...");bar->Append(help, "&Help"); SetMenuBar(bar);
 
@@ -305,6 +310,10 @@ void MainFrame::buildMenus() {
         case BandHopping:bandHoppingSettings();break;
         case HoppingEnabled:hoppingEnabled_=e.IsChecked();bandHopper_.reset();if(!smokeTest_)saveSettings();break;
         case SaveAudio:{wxFileDialog file(this,"Save receive audio",{},"receive.wav","WAV audio (*.wav)|*.wav",wxFD_SAVE|wxFD_OVERWRITE_PROMPT);if(file.ShowModal()==wxID_OK){const auto result=engine_.saveLastAudio(file.GetPath().ToStdString());if(!result.ok)wxMessageBox(wxString::FromUTF8(result.message),"Receive audio",wxOK|wxICON_WARNING,this);else SetStatusText(wxString::FromUTF8(result.message));}break;}
+        case ReportIssue:if(!smokeTest_)online_.reportIssue(this,preferences_.theme);break;
+        case CheckUpdates:if(!smokeTest_&&online_.updates(this,preferences_.theme,[this]{return !engine_.status().framesRemaining&&!engine_.status().tuning&&!engine_.rigState().ptt;},profileRoot_,configuration_))Close();break;
+        case WeatherBulletin:if(!smokeTest_)online_.weather(this,preferences_.theme,wxString::FromUTF8(station_.state().settings.grid),[this](wxString text){if(composer_->IsEditable()&&composer_->GetValue().empty())draft(text);else SetStatusText("Bulletin retained in File → Weather Bulletin; composer is busy.");});break;
+        case UserProfiles:userProfiles();break;
         case Configurations:configurations();break;
         case UpstreamReleases:wxLaunchDefaultBrowser("https://github.com/js8call/js8call/releases");break;
         case WaterfallDisplay:waterfallSettings();break;
@@ -353,6 +362,7 @@ void MainFrame::buildMenus() {
         case MultiDecode: multiDecode_ = e.IsChecked(); configureEngine();refreshState();if(!smokeTest_)saveSettings();break;
         case LightTheme: setTheme(UiTheme::Light); break;
         case DarkTheme: setTheme(UiTheme::Dark); break;
+        case GrayTheme: setTheme(UiTheme::Gray); break;
         case ConsoleFonts: fontSettings(); break;
         case ReplayAudio: {
             wxFileDialog file(this,"Open recorded JS8 audio",{},{},"Audio files (*.wav;*.flac)|*.wav;*.flac",wxFD_OPEN|wxFD_FILE_MUST_EXIST);
@@ -479,10 +489,10 @@ wxPanel* MainFrame::buildOperatingControls(wxWindow* parent) {
     for(auto* child:panel->GetChildren())if(auto* b=dynamic_cast<ConsoleButton*>(child))b->SetMinSize(FromDIP(wxSize(88,34)));
     auto* metadata=surface(panel);auto* details=new wxBoxSizer(wxHORIZONTAL);
     details->Add(label(metadata,"Theme:"),0,wxALIGN_CENTER_VERTICAL|wxRIGHT,FromDIP(6));
-    themeChoice_ = new wxChoice(metadata,wxID_ANY); themeChoice_->Append("LIGHT"); themeChoice_->Append("DARK");
-    themeChoice_->SetSelection(preferences_.theme == UiTheme::Dark ? 1 : 0);
+    themeChoice_ = new wxChoice(metadata,wxID_ANY); themeChoice_->Append("LIGHT"); themeChoice_->Append("DARK"); themeChoice_->Append("GRAY");
+    themeChoice_->SetSelection(static_cast<int>(preferences_.theme));
     details->Add(themeChoice_,0,wxALIGN_CENTER_VERTICAL|wxRIGHT,FromDIP(16));
-    themeChoice_->Bind(wxEVT_CHOICE,[this](wxCommandEvent&) { setTheme(themeChoice_->GetSelection() == 1 ? UiTheme::Dark : UiTheme::Light); });
+    themeChoice_->Bind(wxEVT_CHOICE,[this](wxCommandEvent&) { setTheme(static_cast<UiTheme>(themeChoice_->GetSelection())); });
     details->Add(label(metadata, "Status:"), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(10));
     heartbeatMode_->Bind(wxEVT_CONTEXT_MENU,[this](wxContextMenuEvent&){heartbeatMenu(heartbeatMode_);});
     auto* status = new ConsoleReadout(metadata,"RX stopped",wxSize(155,34));
@@ -495,18 +505,18 @@ wxPanel* MainFrame::buildOperatingControls(wxWindow* parent) {
 
 wxPanel* MainFrame::buildActivities(wxWindow* parent) {
     auto* panel = surface(parent); auto* layout = new wxBoxSizer(wxVERTICAL);
-    activities_ = new wxSplitterWindow(panel, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSP_LIVE_UPDATE | wxSP_3D);
-    activities_->SetMinimumPaneSize(FromDIP(210)); activities_->SetSashGravity(0);
-    chatCalls_=new wxSplitterWindow(activities_,wxID_ANY,wxDefaultPosition,wxDefaultSize,wxSP_LIVE_UPDATE|wxSP_3D);chatCalls_->SetMinimumPaneSize(FromDIP(190));chatCalls_->SetSashGravity(0);
-    bandPane_=surface(activities_);chatPane_=surface(chatCalls_);callsPane_=surface(chatCalls_);
+    chatCalls_=new wxSplitterWindow(panel,wxID_ANY,wxDefaultPosition,wxDefaultSize,wxSP_LIVE_UPDATE|wxSP_3D);chatCalls_->SetMinimumPaneSize(FromDIP(200));chatCalls_->SetSashGravity(0);
+    leftConsolePane_=surface(chatCalls_);auto* leftLayout=new wxBoxSizer(wxVERTICAL);
+    activities_=new wxSplitterWindow(leftConsolePane_,wxID_ANY,wxDefaultPosition,wxDefaultSize,wxSP_LIVE_UPDATE|wxSP_3D);activities_->SetMinimumPaneSize(FromDIP(210));activities_->SetSashGravity(0);
+    bandPane_=surface(activities_);chatPane_=surface(activities_);callsPane_=surface(chatCalls_);callActivityPane_=surface(callsPane_);
     auto* bandLayout = new wxBoxSizer(wxVERTICAL); auto* callLayout = new wxBoxSizer(wxVERTICAL);
     bandHeading_ = label(bandPane_, "Band Activity (20 m)"); bandHeading_->SetFont(GetFont().Bold());
-    callsHeading_ = label(callsPane_, "Call Activity (20 m)"); callsHeading_->SetFont(GetFont().Bold());
+    callsHeading_ = label(callActivityPane_, "Call Activity (20 m)"); callsHeading_->SetFont(GetFont().Bold());
     bandLayout->Add(bandHeading_, 0, wxALL, FromDIP(6));
-    callLayout->Add(callsHeading_, 0, wxALL, FromDIP(6));
+    auto* callHeader=new wxBoxSizer(wxHORIZONTAL);callHeader->Add(callsHeading_,1,wxALIGN_CENTER_VERTICAL|wxALL,FromDIP(6));button(callActivityPane_,callHeader,"CLEAR",[this]{keyboardCommand(ClearCalls);},"Clear heard callsigns while retaining subscribed groups.");callLayout->Add(callHeader,0,wxEXPAND);
     bandTable_ = table(bandPane_, {"Offset", "Age", "SNR", "Time Delta", "Speed", "Message(s)"});
     bandTable_->GetColumn(3)->SetHidden(true);bandTable_->GetColumn(4)->SetHidden(true);
-    callTable_ = table(callsPane_, {"Callsigns", "SNR", "Grid", "Age", wxString::FromUTF8("★"), "Offset", "Time Delta", "Speed", "Distance", wxString::FromUTF8("°"), wxString::FromUTF8("✓"), "Name", "Comment"});
+    callTable_ = table(callActivityPane_, {"Callsigns", "SNR", "Grid", "Age", wxString::FromUTF8("★"), "Offset", "Time Delta", "Speed", "Distance", wxString::FromUTF8("°"), wxString::FromUTF8("✓"), "Name", "Comment"});
     for (unsigned i = 4; i < callTable_->GetColumnCount(); ++i) callTable_->GetColumn(i)->SetHidden(true);
     callTable_->Bind(wxEVT_DATAVIEW_SELECTION_CHANGED,[this](wxDataViewEvent& e) {
         if(renderingActivities_)return;
@@ -520,16 +530,20 @@ wxPanel* MainFrame::buildActivities(wxWindow* parent) {
     bandTable_->Bind(wxEVT_DATAVIEW_ITEM_ACTIVATED,[this](wxDataViewEvent& e){const int row=bandTable_->ItemToRow(e.GetItem());if(row>=0&&row<static_cast<int>(bandRows_.size())){const auto& a=bandRows_[row];apply({Operation::SetOffset,a.offsetHz});if(!a.from.empty()){selectedCall_=a.from;configureEngine();refreshState();}}});
     bandTable_->Bind(wxEVT_DATAVIEW_ITEM_CONTEXT_MENU,[this](wxDataViewEvent& e){const int row=bandTable_->ItemToRow(e.GetItem());if(row>=0)bandTable_->SelectRow(row);activityMenu(false);});
     bandLayout->Add(bandTable_, 1, wxEXPAND); callLayout->Add(callTable_, 1, wxEXPAND);
-    bandPane_->SetSizer(bandLayout); callsPane_->SetSizer(callLayout);
+    bandPane_->SetSizer(bandLayout);callActivityPane_->SetSizer(callLayout);
     auto* chatLayout=new wxBoxSizer(wxVERTICAL);chatText_=new wxSplitterWindow(chatPane_,wxID_ANY,wxDefaultPosition,wxDefaultSize,wxSP_LIVE_UPDATE|wxSP_3D);chatText_->SetMinimumPaneSize(FromDIP(95));chatText_->SetSashGravity(0);auto* rxPanel=surface(chatText_);auto* rxLayout=new wxBoxSizer(wxVERTICAL);auto* rxHeading=label(rxPanel,"RECEIVE");rxHeading->SetFont(GetFont().Bold());rxLayout->Add(rxHeading,0,wxALL,FromDIP(6));
-    receive_=new wxTextCtrl(rxPanel,wxID_ANY,{},wxDefaultPosition,FromDIP(wxSize(-1,96)),wxTE_MULTILINE|wxTE_READONLY|wxTE_RICH2|wxTE_WORDWRAP);receive_->Bind(wxEVT_CONTEXT_MENU,[this](wxContextMenuEvent&){receiveMenu();});receive_->SetHint("Enable RX or open recorded audio to receive JS8 messages.");rxLayout->Add(receive_,1,wxEXPAND|wxLEFT|wxRIGHT|wxBOTTOM,FromDIP(5));rxPanel->SetSizer(rxLayout);auto* txPanel=buildComposition(chatText_);chatText_->SplitHorizontally(rxPanel,txPanel);chatLayout->Add(chatText_,1,wxEXPAND);chatPane_->SetSizer(chatLayout);chatCalls_->SplitVertically(chatPane_,callsPane_);activities_->SplitVertically(bandPane_,chatCalls_);
+    receive_=new wxTextCtrl(rxPanel,wxID_ANY,{},wxDefaultPosition,FromDIP(wxSize(-1,96)),wxTE_MULTILINE|wxTE_READONLY|wxTE_RICH2|wxTE_WORDWRAP);receive_->Bind(wxEVT_CONTEXT_MENU,[this](wxContextMenuEvent&){receiveMenu();});receive_->SetHint("Enable RX or open recorded audio to receive JS8 messages.");rxLayout->Add(receive_,1,wxEXPAND|wxLEFT|wxRIGHT|wxBOTTOM,FromDIP(5));rxPanel->SetSizer(rxLayout);auto* txPanel=buildComposition(chatText_);chatText_->SplitHorizontally(rxPanel,txPanel);chatLayout->Add(chatText_,1,wxEXPAND);chatPane_->SetSizer(chatLayout);activities_->SplitVertically(bandPane_,chatPane_);
+    waterfallPane_=buildWaterfall(leftConsolePane_);waterfallPane_->SetMinSize(FromDIP(wxSize(-1,180)));
+    leftLayout->Add(activities_,1,wxEXPAND);leftLayout->Add(waterfallPane_,0,wxEXPAND|wxTOP,FromDIP(6));leftConsolePane_->SetSizer(leftLayout);
+    auto* rightLayout=new wxBoxSizer(wxVERTICAL);rightLayout->Add(callActivityPane_,1,wxEXPAND);rightLayout->Add(buildAudioControls(callsPane_),0,wxEXPAND|wxALL,FromDIP(6));callsPane_->SetSizer(rightLayout);
+    chatCalls_->SplitVertically(leftConsolePane_,callsPane_);
     for(auto* splitter:{activities_,chatCalls_,chatText_}){
         splitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGING,[this,splitter](wxSplitterEvent& e){
             if(e.GetEventObject()!=splitter){e.Skip();return;}
             if(layoutReady_&&!fittingPanels_)activeDivider_=splitter;
             const int gap=splitter->GetSashSize();const bool vertical=splitter==chatText_;
-            const int before=vertical?receive_->GetParent()->GetSizer()->GetMinSize().y:splitter==activities_?FromDIP(210):composer_->GetParent()->GetSizer()->GetMinSize().x;
-            const int after=vertical?composer_->GetParent()->GetSizer()->GetMinSize().y:splitter==activities_?composer_->GetParent()->GetSizer()->GetMinSize().x+(callsVisible_?FromDIP(190)+chatCalls_->GetSashSize():0):FromDIP(190);
+            const int before=vertical?receive_->GetParent()->GetSizer()->GetMinSize().y:splitter==activities_?FromDIP(210):composer_->GetParent()->GetSizer()->GetMinSize().x+(bandVisible_?FromDIP(210)+activities_->GetSashSize():0);
+            const int after=vertical?composer_->GetParent()->GetSizer()->GetMinSize().y:splitter==activities_?composer_->GetParent()->GetSizer()->GetMinSize().x:FromDIP(200);
             e.SetSashPosition(fitSash(vertical?splitter->GetClientSize().y:splitter->GetClientSize().x,e.GetSashPosition(),before,after,gap));e.Skip();
         });
         splitter->Bind(wxEVT_SPLITTER_SASH_POS_CHANGED,[this,splitter](wxSplitterEvent& e){
@@ -538,7 +552,7 @@ wxPanel* MainFrame::buildActivities(wxWindow* parent) {
         });
         splitter->Bind(wxEVT_SPLITTER_DOUBLECLICKED,[](wxSplitterEvent& e){e.Veto();});
     }
-    layout->Add(activities_, 1, wxEXPAND); panel->SetSizer(layout); return panel;
+    layout->Add(chatCalls_,1,wxEXPAND);panel->SetSizer(layout);return panel;
 }
 
 wxPanel* MainFrame::buildComposition(wxWindow* parent) {
@@ -579,25 +593,29 @@ wxPanel* MainFrame::buildComposition(wxWindow* parent) {
     layout->Add(row,0,wxEXPAND|wxALL,FromDIP(5)); panel->SetSizer(layout); return panel;
 }
 
+wxPanel* MainFrame::buildAudioControls(wxWindow* parent){
+    auto* panel=surface(parent);
+    inputMeter_ = new AnalogVuMeter(panel);
+    auto* inputControls=new wxBoxSizer(wxVERTICAL);inputControls->Add(inputMeter_,0,wxEXPAND);inputMeter_->SetMaxSize(wxSize(-1,FromDIP(96)));
+    inputGain_=new InputGainKnob(panel,audio_.inputGainDb,[this](int db){
+        audio_.inputGainDb=db;configureEngine();engine_.noteUserActivity();
+        if(!smokeTest_)if(auto* config=wxConfigBase::Get(false)){config->Write("audio/inputGainDb",db);config->Flush();}
+    });
+    auto* knobs=new wxBoxSizer(wxHORIZONTAL);inputGain_->SetMaxSize(wxSize(-1,FromDIP(74)));knobs->Add(inputGain_,1,wxEXPAND|wxRIGHT,FromDIP(8));
+    txGain_=new InputGainKnob(panel,audio_.txGainDb,[this](int db){
+        if(engine_.status().tuning)audio_.tuneGainDb=db;else audio_.txGainDb=db;
+        configureEngine();engine_.noteUserActivity();if(!smokeTest_)saveSettings();
+    },true);
+    txGain_->SetMaxSize(wxSize(-1,FromDIP(74)));knobs->Add(txGain_,1,wxEXPAND);inputControls->Add(knobs,0,wxTOP,FromDIP(4));
+    panel->SetSizer(inputControls);return panel;
+}
+
 wxPanel* MainFrame::buildWaterfall(wxWindow* parent) {
     auto* panel = surface(parent); auto* layout = new wxBoxSizer(wxVERTICAL);
     waterfall_ = new Waterfall(panel, [this](int hz) { apply({Operation::SetOffset, hz}); });
     auto* plotRow = new wxBoxSizer(wxHORIZONTAL);
     plotRow->Add(waterfall_,1,wxEXPAND);
     waterfall_->Bind(wxEVT_RIGHT_DOWN,[this](wxMouseEvent& e){waterfall_->SetFocus();waterfallMenu(waterfall_->frequencyAt(e.GetX()));});
-    inputMeter_ = new AnalogVuMeter(panel);
-    auto* inputControls=new wxBoxSizer(wxVERTICAL);inputControls->Add(inputMeter_,0,wxEXPAND);
-    inputGain_=new InputGainKnob(panel,audio_.inputGainDb,[this](int db){
-        audio_.inputGainDb=db;configureEngine();engine_.noteUserActivity();
-        if(!smokeTest_)if(auto* config=wxConfigBase::Get(false)){config->Write("audio/inputGainDb",db);config->Flush();}
-    });
-    auto* knobs=new wxBoxSizer(wxHORIZONTAL);knobs->Add(inputGain_,0,wxRIGHT,FromDIP(8));
-    txGain_=new InputGainKnob(panel,audio_.attenuationDb,[this](int db){
-        if(engine_.status().tuning)audio_.tuneAttenuationDb=db;else audio_.attenuationDb=db;
-        configureEngine();engine_.noteUserActivity();if(!smokeTest_)saveSettings();
-    },true);
-    knobs->Add(txGain_,0);inputControls->Add(knobs,0,wxTOP,FromDIP(4));
-    plotRow->Add(inputControls,0,wxALIGN_CENTER_VERTICAL|wxLEFT,FromDIP(8));
     layout->Add(plotRow,1,wxEXPAND);
     waterfallControls_ = surface(panel); auto* row = new wxBoxSizer(wxHORIZONTAL);
     row->Add(label(waterfallControls_, "Offset (Hz)"), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(5));
@@ -653,7 +671,7 @@ wxPanel* MainFrame::buildWaterfall(wxWindow* parent) {
     autoSyncButton_=button(timingControls_,timing,"Auto Drift",[this]{autoSync_=!autoSync_;syncDecodesLeft_=preferences_.autoSyncStopAfter;driftAverage_=station_.state().driftMs;driftObservations_=1;configureEngine();updateEngineStatus();},"Rolling receive synchronization for Normal / Slow. Stop count is set in Waterfall Display Settings.");
     qsyButton_=button(timingControls_,timing,"QSY",[this]{qsy();},"Move confirmed CAT dial and restore the configured QSY center offset, keeping the RF signal frequency unchanged.");
     timingControls_->SetSizer(timing); timingControls_->Hide(); layout->Add(timingControls_, 0, wxEXPAND | wxTOP, FromDIP(6));
-    panel->SetSizer(layout);waterfall_->setDisplay(preferences_);return panel;
+    panel->SetSizer(layout);waterfallControls_->Hide();GetMenuBar()->Check(WaterfallControls,false);waterfall_->setDisplay(preferences_);return panel;
 }
 
 void MainFrame::apply(Command command, bool announce) {
@@ -684,13 +702,13 @@ void MainFrame::configureEngine() {
     const auto currentBand=bandForFrequency(station_.state().requestedDialHz);
     if(currentBand!=activityBand_){if(preferences_.txPowerMemory){txLevels_[activityBand_]=audio_.attenuationDb;if(txLevels_.contains(currentBand))audio_.attenuationDb=txLevels_[currentBand];}if(preferences_.tunePowerMemory){tuneLevels_[activityBand_]=audio_.tuneAttenuationDb;if(tuneLevels_.contains(currentBand))audio_.tuneAttenuationDb=tuneLevels_[currentBand];}bandCache_[activityBand_]={std::move(bandActivity_),std::move(callActivity_)};auto& cached=bandCache_[currentBand];bandActivity_=cached.first;callActivity_=cached.second;clearSelectedStation();activityBand_=currentBand;if(bandTable_)renderActivities();}
     if(autoSync_&&!multiDecode_&&station_.state().speed!=Speed::Normal&&station_.state().speed!=Speed::Slow)autoSync_=false;
-    engine_.configure({station_.state(),audio_,multiDecode_,selectedCall_,rig_,autoSync_,preferences_.decodeAttempts,preferences_.mfi,!preferences_.avoidForcedIdentify,preferences_.filterFollow?-1:preferences_.filterCenter,preferences_.waterfallFps,preferences_.enhancedDecoder});
+    engine_.configure({station_.state(),audio_,multiDecode_,selectedCall_,rig_,autoSync_,preferences_.decodeAttempts,preferences_.mfi,!preferences_.avoidForcedIdentify,preferences_.filterFollow?-1:preferences_.filterCenter,preferences_.waterfallFps,preferences_.enhancedDecoder,preferences_.eot});
     reportingService_.dialChanged(station_.state().requestedDialHz,station_.state().speed);
     api_.rig(station_.state().requestedDialHz,automaticTxOffset_.value_or(station_.state().offsetHz),engine_.rigState().ptt,wxGetUTCTimeMillis().GetValue(),false);
     if(!smokeTest_&&(appliedReporting_!=reportingSettings_||reportingStation_!=station_.state().settings)){reportingService_.configure(reportingSettings_,station_.state().settings);appliedReporting_=reportingSettings_;reportingStation_=station_.state().settings;}
 }
 void MainFrame::updateEngineStatus() {
-    if(txGain_){const auto state=engine_.status();txGain_->setTuning(state.tuning);txGain_->setValue(state.tuning?audio_.tuneAttenuationDb:audio_.attenuationDb);}
+    if(txGain_){const auto state=engine_.status();txGain_->setTuning(state.tuning);txGain_->setValue(state.tuning?audio_.tuneGainDb:audio_.txGainDb);}
     const auto s = engine_.status();
     if(s.transmitError.empty())loggedTransmitError_.clear();
     else if(s.transmitError!=loggedTransmitError_&&!s.transmitting&&!engine_.rigState().transmitActive) {
@@ -777,12 +795,12 @@ void MainFrame::syncApprovals(const MessagingStatus& status){
 void MainFrame::setTheme(UiTheme theme) {
     preferences_.theme = theme;
 #if wxCHECK_VERSION(3, 3, 0)
-    wxTheApp->SetAppearance(theme == UiTheme::Dark ? wxApp::Appearance::Dark : wxApp::Appearance::Light);
+    wxTheApp->SetAppearance(theme != UiTheme::Light ? wxApp::Appearance::Dark : wxApp::Appearance::Light);
 #endif
     applyWindowTheme(*this,theme);
     renderActivities();
-    themeChoice_->SetSelection(theme == UiTheme::Dark ? 1 : 0);
-    GetMenuBar()->Check(theme == UiTheme::Dark ? DarkTheme : LightTheme,true);
+    themeChoice_->SetSelection(static_cast<int>(theme));
+    GetMenuBar()->Check(theme==UiTheme::Gray?GrayTheme:theme==UiTheme::Dark?DarkTheme:LightTheme,true);
     if (!smokeTest_) saveSettings();
 }
 void MainFrame::applyFonts() {
@@ -989,12 +1007,13 @@ void MainFrame::refreshState() {
     heartbeatMode_->Enable(mode(s.speed).heartbeat);
     inputGain_->setValue(audio_.inputGainDb);
     txGain_->setTuning(engine_.status().tuning);
-    txGain_->setValue(engine_.status().tuning?audio_.tuneAttenuationDb:audio_.attenuationDb);
+    txGain_->setValue(engine_.status().tuning?audio_.tuneGainDb:audio_.txGainDb);
     SetStatusText("Mode: " + wxString::FromUTF8(mode(s.speed).name), 3);
     updateEngineStatus();
     root_->Layout();
 }
 void MainFrame::tick() {
+    online_.tick(smokeTest_,wxString::FromUTF8(station_.state().settings.grid),[this](wxString text){const wxString prefix="Weather bulletin draft ready: ";if(text.StartsWith(prefix)&&composer_->IsEditable()&&composer_->GetValue().empty()){draft(text.Mid(prefix.size()));SetStatusText("Weather bulletin draft prepared; review before sending.");}else SetStatusText(text);});
     if(const auto error=notificationPlayer_.error();!error.empty())SetStatusText("Notification audio: "+wxString::FromUTF8(error));
     tickBandHopping();
     const auto clock=wxGetUTCTimeMillis().GetValue();if(composerChanged_&&clock-composerChanged_>250){composerChanged_=0;updateComposerStats();}if(!smokeTest_&&clock-lastSessionSave_>30000){lastSessionSave_=clock;sessionSave();}
@@ -1071,6 +1090,15 @@ void MainFrame::draft(const wxString& text) {
     SetStatusText("Draft prepared.");
 }
 void MainFrame::rebuildBands(){frequencies_=frequenciesForRegion(withGhostNetPresets(frequencyPresets(preferences_.frequencies)),preferences_.region);band_->Clear();for(const auto& f:frequencies_)band_->Append(wxString::FromUTF8(f.name));band_->Append("Custom");}
+void MainFrame::userProfiles(){
+    if(smokeTest_||!switchUserRadio_)return;
+    wxDialog dialog(this,wxID_ANY,"User / Radio Profiles",wxDefaultPosition,FromDIP(wxSize(550,420)),wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER);
+    auto* layout=new wxBoxSizer(wxVERTICAL);auto entries=userRadioProfiles(usersRoot_.ToStdString());auto* list=new wxListBox(&dialog,wxID_ANY);
+    const auto fill=[&]{list->Clear();for(const auto& e:entries)list->Append(wxString::FromUTF8((e.user.empty()?"Original user":e.user)+" / "+(e.radio.empty()?"Default radio":e.radio)));list->SetSelection(0);};fill();layout->Add(list,1,wxEXPAND|wxALL,12);
+    auto* create=new wxButton(&dialog,wxID_ANY,"NEW USER / RADIO");layout->Add(create,0,wxLEFT|wxBOTTOM,12);
+    create->Bind(wxEVT_BUTTON,[&](wxCommandEvent&){const auto user=wxGetTextFromUser("User name (separate settings and history)","New profile",{},&dialog);if(user.empty())return;const auto radio=wxGetTextFromUser("Radio name","New profile",{},&dialog);if(radio.empty())return;try{UserRadio e{user.ToStdString(),radio.ToStdString()};auto path=userRadioPath(usersRoot_.ToStdString(),e);if(std::filesystem::exists(path))throw std::runtime_error("Profile already exists.");std::filesystem::create_directories(path);entries=userRadioProfiles(usersRoot_.ToStdString());fill();for(unsigned i=0;i<entries.size();++i)if(entries[i].user==e.user&&entries[i].radio==e.radio)list->SetSelection(i);}catch(const std::exception& e){wxMessageBox(wxString::FromUTF8(e.what()),"Profiles",wxOK|wxICON_WARNING,&dialog);}});
+    auto* note=new wxStaticText(&dialog,wxID_ANY,"Each user/radio keeps its own station, CAT, audio, settings and history. New profiles start disconnected. Existing settings are preserved. Switching restarts Pro with RX, CAT and TX stopped.");note->Wrap(FromDIP(510));layout->Add(note,0,wxALL,12);layout->Add(dialog.CreateSeparatedButtonSizer(wxOK|wxCANCEL),0,wxEXPAND|wxALL,12);dialog.SetSizer(layout);applyWindowTheme(dialog,preferences_.theme);if(dialog.ShowModal()==wxID_OK&&list->GetSelection()!=wxNOT_FOUND){const auto next=entries.at(list->GetSelection());saveSettings();switchUserRadio_(wxString::FromUTF8(next.user),wxString::FromUTF8(next.radio));Close();}
+}
 void MainFrame::configurations(){
     Profiles profiles(profileRoot_.ToStdString());
     wxDialog dialog(this,wxID_ANY,"Configurations",wxDefaultPosition,FromDIP(wxSize(620,460)),wxDEFAULT_DIALOG_STYLE|wxRESIZE_BORDER);
@@ -1329,13 +1357,13 @@ void MainFrame::receiveTransmit(const TransmitEvent& tx) {
     if(transcript_.size()>1000)transcript_.erase(transcript_.begin());renderTranscript();updateEngineStatus();
 }
 void MainFrame::setPaneVisible(wxWindow* pane, bool visible) {
-    pane->Show(visible); waterfallPane_->Layout(); root_->Layout();fitPanelSizes();
+    pane->Show(visible);if(pane==waterfallPane_&&!visible)waterfall_->releaseHiddenCanvas();waterfallPane_->Layout();leftConsolePane_->Layout();root_->Layout();fitPanelSizes();
 }
 void MainFrame::setActivityVisible(bool band,bool visible){
     const bool wasFitting=fittingPanels_;fittingPanels_=true;
     (band?bandVisible_:callsVisible_)=visible;
-    if(band){if(visible&&!activities_->IsSplit()){bandPane_->Show();activities_->SplitVertically(bandPane_,chatCalls_,bandWidth_);}else if(!visible&&activities_->IsSplit()){activities_->Unsplit(bandPane_);bandPane_->Hide();}}
-    else {if(visible&&!chatCalls_->IsSplit()){callsPane_->Show();chatCalls_->SplitVertically(chatPane_,callsPane_,chatCalls_->GetClientSize().x-callsWidth_-chatCalls_->GetSashSize());}else if(!visible&&chatCalls_->IsSplit()){chatCalls_->Unsplit(callsPane_);callsPane_->Hide();}}
+    if(band){if(visible&&!activities_->IsSplit()){bandPane_->Show();activities_->SplitVertically(bandPane_,chatPane_,bandWidth_);}else if(!visible&&activities_->IsSplit()){activities_->Unsplit(bandPane_);bandPane_->Hide();}}
+    else {callActivityPane_->Show(visible);callsPane_->Layout();}
     activitiesPane_->Show();chatPane_->Show();root_->Layout();fittingPanels_=wasFitting;fitPanelSizes();fitTable(bandTable_,5);fitTable(callTable_,0);
 }
 Result MainFrame::configureStationSettings(const StationSettings& settings,bool dynamic){
@@ -1355,7 +1383,7 @@ void MainFrame::openSettings() {
     catch (const std::exception& e) { SetStatusText(wxString::FromUTF8(e.what())); }
     SettingsDialog dialog(this, persistentStation_.value_or(station_.state().settings),audio_,devices,preferences_,rig_,smokeTest_ ? nullptr : &engine_,engine_.messagingStatus().settings,apiSettings_,reportingSettings_);
     while (dialog.ShowModal() == wxID_OK) {
-        bool readable=true;for(auto theme:{UiTheme::Light,UiTheme::Dark}){auto sample=dialog.preferences();sample.theme=theme;for(unsigned kind=0;kind<4;++kind)if(contrast(highlightColor(sample,kind),palette(theme).field)<4.5||contrast(highlightColor(sample,kind),palette(theme).alternate)<4.5)readable=false;}if(!readable){wxMessageBox("Choose highlight colors with at least 4.5:1 contrast against their light/dark activity backgrounds.","Highlight contrast",wxOK|wxICON_WARNING,&dialog);continue;}
+        bool readable=true;for(auto theme:{UiTheme::Light,UiTheme::Dark,UiTheme::Gray}){auto sample=dialog.preferences();sample.theme=theme;for(unsigned kind=0;kind<4;++kind)if(contrast(highlightColor(sample,kind),palette(theme).field)<4.5||contrast(highlightColor(sample,kind),palette(theme).alternate)<4.5)readable=false;}if(!readable){wxMessageBox("Choose highlight colors with at least 4.5:1 contrast against their light/dark activity backgrounds.","Highlight contrast",wxOK|wxICON_WARNING,&dialog);continue;}
         try {frequencyPresets(dialog.preferences().frequencies);}catch(const std::exception& error){wxMessageBox(wxString::FromUTF8(error.what()),"Frequency list",wxOK|wxICON_WARNING,&dialog);continue;}
         const auto candidate = dialog.settings();
         if (!candidate.callsign.empty() && !validCallsign(wxString::FromUTF8(candidate.callsign).Upper().ToStdString(wxConvUTF8))) {
@@ -1413,6 +1441,7 @@ void MainFrame::loadSettings() {
     preferences_.notificationDevice=config->Read("ui/notificationDevice","").ToStdString();preferences_.notificationChannel=std::clamp(int(config->ReadLong("ui/notificationChannel",0)),0,2);
     audio_.saveAudio=std::clamp(static_cast<int>(config->ReadLong("audio/saveAudio",0)),0,2);audio_.recordingDirectory=config->Read("audio/recordingDirectory",profileRoot_+"/save").ToStdString();
     audio_.tuneAttenuationDb=std::clamp(static_cast<int>(config->ReadLong("audio/tuneAttenuationDb",audio_.attenuationDb)),-60,0);
+    audio_.txGainDb=std::clamp(int(config->ReadLong("audio/txGainDb",0)),-24,24);audio_.tuneGainDb=std::clamp(int(config->ReadLong("audio/tuneGainDb",0)),-24,24);
     audio_.inputGainDb = std::clamp(static_cast<int>(config->ReadLong("audio/inputGainDb",0)),-24,24);
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,int UiPreferences::*>>{{"waterfallZero",&UiPreferences::waterfallZero},{"spectrumGain",&UiPreferences::spectrumGain},{"spectrumZero",&UiPreferences::spectrumZero},{"spectrumMode",&UiPreferences::spectrumMode},{"spectrumSmoothing",&UiPreferences::spectrumSmoothing},{"waterfallFps",&UiPreferences::waterfallFps},{"binsPerPixel",&UiPreferences::binsPerPixel},{"qsyCenter",&UiPreferences::qsyCenter},{"filterCenter",&UiPreferences::filterCenter},{"filterOpacity",&UiPreferences::filterOpacity},{"waterfallStart",&UiPreferences::waterfallStart},{"waterfallEnd",&UiPreferences::waterfallEnd},{"waterfallAverage",&UiPreferences::waterfallAverage},{"spectrumPercent",&UiPreferences::spectrumPercent},{"waterfallGain",&UiPreferences::waterfallGain},{"autoSyncStopAfter",&UiPreferences::autoSyncStopAfter}})preferences_.*member=config->ReadLong("ui/"+wxString(key),preferences_.*member);
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool UiPreferences::*>>{{"connectRigOnStartup",&UiPreferences::connectRigOnStartup},{"txOnConnect",&UiPreferences::txOnConnect},{"restoreDialOnMonitor",&UiPreferences::restoreDialOnMonitor},{"txQsyAllowed",&UiPreferences::txQsyAllowed},{"transmitDirected",&UiPreferences::transmitDirected},{"avoidForcedIdentify",&UiPreferences::avoidForcedIdentify},{"dynamicInfo",&UiPreferences::dynamicInfo},{"resetActivity",&UiPreferences::resetActivity},{"rxOnStartup",&UiPreferences::rxOnStartup},{"spellcheck",&UiPreferences::spellcheck},{"txPowerMemory",&UiPreferences::txPowerMemory},{"tunePowerMemory",&UiPreferences::tunePowerMemory}})preferences_.*member=config->ReadBool("ui/"+wxString(key),preferences_.*member);
@@ -1460,7 +1489,7 @@ void MainFrame::loadSettings() {
         std::istringstream words(config->Read("messaging/"+wxString(key),"").ToStdString(wxConvUTF8));std::string value;while(words>>value)(initialMessaging_.*member).push_back(value);
     }
     initialMessaging_.autoReply=initialMessaging_.autoReplyOnStartup;
-    preferences_.theme = config->Read("ui/theme","LIGHT") == "DARK" ? UiTheme::Dark : UiTheme::Light;
+    preferences_.theme = parseTheme(config->Read("ui/theme","LIGHT").ToStdString());
     preferences_.consoleFace=config->Read("ui/consoleFace","Monaco").ToStdString();
     preferences_.receivePoints = std::clamp(static_cast<int>(config->ReadLong("ui/receivePoints",12)),8,28);
     preferences_.sendPoints = std::clamp(static_cast<int>(config->ReadLong("ui/sendPoints",12)),8,28);
@@ -1469,7 +1498,7 @@ void MainFrame::loadSettings() {
 void MainFrame::saveSettings() {
     auto* config = wxConfigBase::Get(false); if (!config) return;
     config->Write("decode/multi",multiDecode_);
-    if(root_&&layoutReady_){savePanelSizes(*config);for(const auto& [key,pane]:std::initializer_list<std::pair<const char*,wxWindow*>>{{"frequency",frequencyPane_},{"waterfall",waterfallPane_},{"waterfallControls",waterfallControls_},{"timingControls",timingControls_}})config->Write("layout/"+wxString(key),pane->IsShown());config->Write("layout/band",bandVisible_);config->Write("layout/calls",callsVisible_);config->Write("layout/status",GetStatusBar()->IsShown());config->Write("layout/tooltips",GetMenuBar()->IsChecked(Tooltips));if(!IsMaximized()){const auto size=ToDIP(GetClientSize());config->Write("layout/width",size.x);config->Write("layout/height",size.y);}config->Write("layout/maximized",IsMaximized());if(activities_->IsSplit()&&activities_->GetClientSize().x)config->Write("layout/leftSash",activities_->GetSashPosition()*1000/activities_->GetClientSize().x);if(chatCalls_->IsSplit()&&chatCalls_->GetClientSize().x)config->Write("layout/rightSash",chatCalls_->GetSashPosition()*1000/chatCalls_->GetClientSize().x);if(chatText_->GetClientSize().y)config->Write("layout/chatSash",chatText_->GetSashPosition()*1000/chatText_->GetClientSize().y);for(const auto& [table,key]:std::initializer_list<std::pair<wxDataViewListCtrl*,const char*>>{{bandTable_,"layout/bandHidden"},{callTable_,"layout/callHidden"}}){long mask=0;for(unsigned i=0;i<table->GetColumnCount();++i)if(table->GetColumn(i)->IsHidden())mask|=1L<<i;config->Write(key,mask);}}
+    if(root_&&layoutReady_){savePanelSizes(*config);for(const auto& [key,pane]:std::initializer_list<std::pair<const char*,wxWindow*>>{{"frequency",frequencyPane_},{"waterfall",waterfallPane_},{"waterfallControls",waterfallControls_},{"timingControls",timingControls_}})config->Write("layout/"+wxString(key),pane->IsShown());config->Write("layout/band",bandVisible_);config->Write("layout/calls",callsVisible_);config->Write("layout/status",GetStatusBar()->IsShown());config->Write("layout/tooltips",GetMenuBar()->IsChecked(Tooltips));if(normalClientSize_.IsFullySpecified()){const auto size=ToDIP(normalClientSize_);config->Write("layout/width",size.x);config->Write("layout/height",size.y);config->Write("layout/x",normalPosition_.x);config->Write("layout/y",normalPosition_.y);}config->Write("layout/maximized",IsMaximized());if(activities_->IsSplit()&&activities_->GetClientSize().x)config->Write("layout/leftSash",activities_->GetSashPosition()*1000/activities_->GetClientSize().x);if(chatCalls_->IsSplit()&&chatCalls_->GetClientSize().x)config->Write("layout/rightSash",chatCalls_->GetSashPosition()*1000/chatCalls_->GetClientSize().x);if(chatText_->GetClientSize().y)config->Write("layout/chatSash",chatText_->GetSashPosition()*1000/chatText_->GetClientSize().y);for(const auto& [table,key]:std::initializer_list<std::pair<wxDataViewListCtrl*,const char*>>{{bandTable_,"layout/bandHidden"},{callTable_,"layout/callHidden"}}){long mask=0;for(unsigned i=0;i<table->GetColumnCount();++i)if(table->GetColumn(i)->IsHidden())mask|=1L<<i;config->Write(key,mask);}}
     config->Write("hopping/enabled",hoppingEnabled_);config->Write("hopping/schedule",wxString::FromUTF8(hopSchedule(hopWindows_)));
     const auto& s = station_.state();
     const auto& station=persistentStation_?*persistentStation_:s.settings;
@@ -1503,6 +1532,7 @@ void MainFrame::saveSettings() {
     config->Write("audio/input",wxString::FromUTF8(audio_.inputDevice));
     config->Write("audio/output",wxString::FromUTF8(audio_.outputDevice));
     config->Write("audio/inputChannel",audio_.inputChannel); config->Write("audio/outputChannel",audio_.outputChannel);
+    config->Write("audio/txGainDb",audio_.txGainDb);config->Write("audio/tuneGainDb",audio_.tuneGainDb);
     config->Write("audio/attenuationDb",audio_.attenuationDb);
     config->Write("ui/notificationDevice",wxString::FromUTF8(preferences_.notificationDevice));config->Write("ui/notificationChannel",preferences_.notificationChannel);
     config->Write("audio/saveAudio",audio_.saveAudio);config->Write("audio/recordingDirectory",wxString::FromUTF8(audio_.recordingDirectory));
@@ -1525,7 +1555,7 @@ void MainFrame::saveSettings() {
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,bool MessagingSettings::*>>{{"relay",&MessagingSettings::relay},{"storeForward",&MessagingSettings::storeForward},{"confirmation",&MessagingSettings::confirmation},{"pauseQso",&MessagingSettings::pauseDuringQso},{"hbAnywhere",&MessagingSettings::heartbeatAnywhere},{"avoidAllcall",&MessagingSettings::avoidAllcall},{"writeLogs",&MessagingSettings::writeLogs},{"heartbeatNetworking",&MessagingSettings::heartbeatNetworking},{"heartbeatAcks",&MessagingSettings::heartbeatAcks},{"autoReplyOnStartup",&MessagingSettings::autoReplyOnStartup}})config->Write("messaging/"+wxString(key),messaging.*member);
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,std::string MessagingSettings::*>>{{"heartbeatText",&MessagingSettings::heartbeatText},{"cqText",&MessagingSettings::cqText},{"replyText",&MessagingSettings::replyText}})config->Write("messaging/"+wxString(key),wxString::FromUTF8(messaging.*member));
     for(const auto& [key,member]:std::initializer_list<std::pair<const char*,std::vector<std::string> MessagingSettings::*>>{{"groups",&MessagingSettings::groups},{"allow",&MessagingSettings::allow},{"block",&MessagingSettings::block},{"hbBlock",&MessagingSettings::heartbeatBlock}}) {std::string text;for(const auto& value:messaging.*member){if(!text.empty())text+=' ';text+=value;}config->Write("messaging/"+wxString(key),wxString::FromUTF8(text));}
-    config->Write("ui/theme",preferences_.theme == UiTheme::Dark ? "DARK" : "LIGHT");
+    config->Write("ui/theme",themeName(preferences_.theme));
     config->Write("ui/consoleFace",wxString::FromUTF8(preferences_.consoleFace));
     config->Write("ui/receivePoints",preferences_.receivePoints); config->Write("ui/sendPoints",preferences_.sendPoints);
     config->Write("ui/activityPoints",preferences_.activityPoints);
@@ -1542,7 +1572,7 @@ bool MainFrame::smokeCheck() {
     if (bandTable_->GetColumnCount() != 6 || callTable_->GetColumnCount() != 13 || send_->IsEnabled()) return fail(__LINE__);
     if (dial_->GetValue() != wxString::FromUTF8(formatDial(station_.state().requestedDialHz))) return fail(__LINE__);
     const auto width = activities_->GetClientSize().x;
-    if (width <= 0 || std::abs(activities_->GetSashPosition() - width*32/100) > FromDIP(5)) return fail(__LINE__);
+    if (width <= 0 || std::abs(activities_->GetSashPosition() - bandWidth_) > FromDIP(5)) return fail(__LINE__);
     for (unsigned i = 0; i < callTable_->GetColumnCount(); ++i)
         if (callTable_->GetColumn(i)->IsHidden() != (i >= 4)) return fail(__LINE__);
     if(!(bandPane_->GetScreenPosition().x<chatPane_->GetScreenPosition().x&&chatPane_->GetScreenPosition().x<callsPane_->GetScreenPosition().x&&receive_->GetScreenPosition().y<composer_->GetScreenPosition().y))return fail(__LINE__);
@@ -1568,10 +1598,11 @@ bool MainFrame::smokeCheck() {
     engine_.messageStore()->eraseContact("K1ABC");refreshContacts();engine_.configureMessaging(groupSettings);selectedCall_.clear();renderActivities();
     if(bandWidth_!=beforeBand||callsWidth_!=beforeCalls||receiveShare_!=beforeShare)return fail(__LINE__);
     const auto originalSize = GetClientSize();
-    SetClientSize(FromDIP(wxSize(1160, 700))); Layout(); root_->Layout();
+    SetClientSize(FromDIP(wxSize(1160, 700))); Layout(); root_->Layout();fitPanelSizes();
     for (auto* window : std::initializer_list<wxWindow*>{dial_, speed_, composer_, send_, drift_, offset_}) {
+        if(!window->IsShownOnScreen())continue;
         const auto bounds = window->GetRect();
-        if (bounds.GetLeft() < 0 || bounds.GetRight() >= window->GetParent()->GetClientSize().x + FromDIP(2)) return fail(__LINE__);
+        if (bounds.GetLeft() < 0 || bounds.GetRight() >= window->GetParent()->GetClientSize().x + FromDIP(2)){std::fprintf(stderr,"Overflow: %s x=%d width=%d parent=%d shown=%d\n",window->GetName().utf8_str().data(),bounds.x,bounds.width,window->GetParent()->GetClientSize().x,window->IsShownOnScreen());return fail(__LINE__);}
     }
     if(!checkCommands())return fail(__LINE__);
     // Exercise real focused rendering: a focus rectangle must not fill over
@@ -1595,8 +1626,7 @@ bool MainFrame::smokeCheck() {
     tx_->setTheme(buttonTheme);tx_->SetLabel("TX ENABLE");tx_->setTxIndicator(false);composer_->SetFocus();
 
     if (waterfall_->GetSize().y < FromDIP(150)) return fail(__LINE__);
-    if(inputGain_->GetRect().GetBottom()>=waterfallControls_->GetPosition().y)return fail(__LINE__);
-    if(inputMeter_->GetPosition().x<waterfall_->GetRect().GetRight()||inputMeter_->GetSize().x>waterfallPane_->GetSize().x/4||inputGain_->GetPosition().y<inputMeter_->GetRect().GetBottom())return fail(__LINE__);
+    if(inputMeter_->GetParent()!=inputGain_->GetParent()||inputGain_->GetParent()!=txGain_->GetParent()||inputMeter_->GetSize().x>callsPane_->GetClientSize().x||inputGain_->GetPosition().y<inputMeter_->GetRect().GetBottom()||inputGain_->GetRect().GetRight()>=txGain_->GetPosition().x||txGain_->GetRect().GetRight()>callsPane_->GetClientSize().x)return fail(__LINE__);
     SetClientSize(originalSize); Layout(); root_->Layout();
     apply({Operation::SetSpeed, static_cast<int>(Speed::Slow)}, false);
     apply({Operation::SetOffset, 1725}, false);
@@ -1673,11 +1703,21 @@ bool MainFrame::smokeCheck() {
     savePanelSizes(layoutConfig);bandWidth_=callsWidth_=0;receiveShare_=550;loadPanelSizes(layoutConfig);
     if(bandWidth_!=FromDIP(300)||callsWidth_!=FromDIP(220)||receiveShare_!=450)return fail(__LINE__);
     wxStringInputStream legacyText("[layout]\nleftSash=300\nrightSash=750\nchatSash=480\n");wxFileConfig legacyLayout(legacyText);legacyLayout.DisableAutoSave();loadPanelSizes(legacyLayout);
-    if(std::abs(bandWidth_-activities_->GetClientSize().x*30/100)>FromDIP(1)||receiveShare_!=480)return fail(__LINE__);
+    if(std::abs(bandWidth_-chatCalls_->GetClientSize().x*30/100)>FromDIP(1)||receiveShare_!=480)return fail(__LINE__);
     bandWidth_=savedBandWidth;callsWidth_=savedCallsWidth;receiveShare_=savedReceiveShare;fitPanelSizes();
+    SpectrumFrame visual;visual.binHz=12000.f/4096;visual.db.assign(2048,-75.f);
+    wxYieldIfNeeded();
+    for(int i=0;i<128;++i){waterfall_->append(visual);waterfall_->Update();}
+    wxYieldIfNeeded();waterfall_->Update();
+    const auto rasterBefore=waterfall_->rasterizedRows();waterfall_->Refresh(false);waterfall_->Update();waterfall_->setSelection(1600,false,120);waterfall_->Update();
+    if(waterfall_->retainedRows()!=128||waterfall_->rasterizedRows()!=rasterBefore||!waterfall_->hasCanvas()){std::fprintf(stderr,"Cache rows=%zu raster=%llu previous=%llu canvas=%d shown=%d\n",waterfall_->retainedRows(),(unsigned long long)waterfall_->rasterizedRows(),(unsigned long long)rasterBefore,waterfall_->hasCanvas(),waterfall_->IsShownOnScreen());return fail(__LINE__);}
+    const int leftHeight=activities_->GetClientSize().y;
+    setPaneVisible(waterfallPane_,false);fitPanelSizes();
+    if(waterfall_->hasCanvas()||!inputMeter_->IsShownOnScreen()||!inputGain_->IsShownOnScreen()||!txGain_->IsShownOnScreen()||activities_->GetClientSize().y<=leftHeight)return fail(__LINE__);
+    setPaneVisible(waterfallPane_,true);fitPanelSizes();waterfall_->clearData();waterfall_->setSelection(station_.state().offsetHz,false,120);
     setActivityVisible(true, false); setActivityVisible(false, false);
     setActivityVisible(false, true); setActivityVisible(true, true);
-    setPaneVisible(waterfallControls_, false); setPaneVisible(waterfallControls_, true);
+    setPaneVisible(waterfallControls_, true); setPaneVisible(waterfallControls_, false);
     setPaneVisible(timingControls_, true); setPaneVisible(timingControls_, false);
     wxKeyEvent enter(wxEVT_KEY_DOWN); enter.m_keyCode = WXK_RETURN;
     auto repeatPrefs=engine_.messagingStatus().settings;repeatPrefs.heartbeatMinutes=15;engine_.configureMessaging(repeatPrefs);
@@ -1726,11 +1766,11 @@ bool MainFrame::smokeCheck() {
         const auto rxGain=inputGain_->value(),txGain=txGain_->value();
         const auto meterSize=inputMeter_->GetSize(),rxSize=inputGain_->GetSize(),txSize=txGain_->GetSize();
         const auto bandWidth=bandWidth_,callsWidth=callsWidth_,receiveShare=receiveShare_;
-        for(const auto theme:{UiTheme::Light,UiTheme::Dark,UiTheme::Light,UiTheme::Dark}){
+        for(const auto theme:{UiTheme::Light,UiTheme::Dark,UiTheme::Gray,UiTheme::Light,UiTheme::Dark}){
             setTheme(theme);const auto background=colour(palette(theme).surface),foreground=colour(palette(theme).text);
             for(auto* control:std::initializer_list<wxWindow*>{inputMeter_,inputGain_,txGain_})
                 if(control->GetBackgroundColour()!=background||control->GetForegroundColour()!=foreground||control->GetParent()->GetBackgroundColour()!=background)return fail(__LINE__);
-            if(inputGain_->value()!=rxGain||txGain_->value()!=txGain||audio_.inputGainDb!=rxGain||audio_.attenuationDb!=txGain)return fail(__LINE__);
+            if(inputGain_->value()!=rxGain||txGain_->value()!=txGain||audio_.inputGainDb!=rxGain||audio_.txGainDb!=txGain)return fail(__LINE__);
             if(inputMeter_->GetSize()!=meterSize||inputGain_->GetSize()!=rxSize||txGain_->GetSize()!=txSize||bandWidth_!=bandWidth||callsWidth_!=callsWidth||receiveShare_!=receiveShare)return fail(__LINE__);
         }
     }
@@ -1741,8 +1781,8 @@ bool MainFrame::smokeCheck() {
     SettingsDialog gainSettings(this,station_.state().settings,audio_,{},preferences_);if(gainSettings.audio().inputGainDb!=audio_.inputGainDb)return fail(__LINE__);
     inputGain_->setValue(0,true);
     {
-        const auto level=audio_.attenuationDb;
-        txGain_->setValue(-18,true);if(audio_.attenuationDb!=-18)return fail(__LINE__);
+        const auto level=audio_.txGainDb;
+        txGain_->setValue(-18,true);if(audio_.txGainDb!=-18)return fail(__LINE__);
         txGain_->setValue(level,true);
         if(txGain_->GetPosition().y!=inputGain_->GetPosition().y||txGain_->GetPosition().x<=inputGain_->GetRect().GetRight()||txGain_->GetRect().GetRight()>inputMeter_->GetRect().GetRight())return fail(__LINE__);
         if(!receive_->GetFont().IsFixedWidth()||receive_->GetFont().GetFaceName()!=composer_->GetFont().GetFaceName()||receive_->GetFont().GetFaceName()!=bandTable_->GetFont().GetFaceName())return fail(__LINE__);
@@ -1972,12 +2012,13 @@ void MainFrame::fitPanelSizes(){
     auto* toolbar=rx_->GetParent();auto* wrap=static_cast<wxWrapSizer*>(toolbar->GetSizer());
     const int toolbarHeight=std::max(FromDIP(34),wrap->CalcMinSizeFromKnownDirection(wxHORIZONTAL,toolbar->GetClientSize().x,-1).y);
     if(toolbar->GetMinSize().y!=toolbarHeight){toolbar->SetMinSize(wxSize(-1,toolbarHeight));root_->Layout();}
-    const int outerWidth=activities_->GetClientSize().x;if(!bandWidth_)bandWidth_=outerWidth*32/100;
-    if(!callsWidth_)callsWidth_=std::max(0,outerWidth-bandWidth_-activities_->GetSashSize())*30/100;
+    const int outerWidth=chatCalls_->GetClientSize().x;if(!bandWidth_)bandWidth_=outerWidth*32/100;
+    if(!callsWidth_)callsWidth_=FromDIP(240);
     const auto txMinimum=composer_->GetParent()->GetSizer()->GetMinSize();
     const int chatMinimum=std::max(FromDIP(515),txMinimum.x)+FromDIP(12);
-    if(activities_->IsSplit())activities_->SetSashPosition(fitSash(outerWidth,bandWidth_,FromDIP(210),chatMinimum+(callsVisible_?FromDIP(190)+chatCalls_->GetSashSize():0),activities_->GetSashSize()));
-    if(chatCalls_->IsSplit())chatCalls_->SetSashPosition(fitSash(chatCalls_->GetClientSize().x,chatCalls_->GetClientSize().x-callsWidth_-chatCalls_->GetSashSize(),chatMinimum,FromDIP(190),chatCalls_->GetSashSize()));
+    chatCalls_->SetSashPosition(fitSash(outerWidth,outerWidth-callsWidth_-chatCalls_->GetSashSize(),chatMinimum+(bandVisible_?FromDIP(210)+activities_->GetSashSize():0),FromDIP(200),chatCalls_->GetSashSize()));
+    leftConsolePane_->Layout();
+    if(activities_->IsSplit())activities_->SetSashPosition(fitSash(activities_->GetClientSize().x,bandWidth_,FromDIP(210),chatMinimum,activities_->GetSashSize()));
     int height=chatText_->GetClientSize().y;const int receiveMinimum=receive_->GetParent()->GetSizer()->GetMinSize().y;
     const int neededHeight=receiveMinimum+txMinimum.y+chatText_->GetSashSize()+FromDIP(6);
     if(layoutReady_&&!IsMaximized()&&height<neededHeight){SetClientSize(wxSize(GetClientSize().x,GetClientSize().y+neededHeight-height));Layout();root_->Layout();height=chatText_->GetClientSize().y;}
@@ -1988,17 +2029,23 @@ void MainFrame::savePanelSizes(wxConfigBase& config){
     config.Write("layout/bandWidth",ToDIP(bandWidth_));config.Write("layout/callsWidth",ToDIP(callsWidth_));config.Write("layout/receiveShare",receiveShare_);
 }
 void MainFrame::loadPanelSizes(wxConfigBase& config){
-    const int oldBand=activities_->GetClientSize().x*std::clamp(config.ReadLong("layout/leftSash",320),1L,999L)/1000;
-    const int oldCalls=(activities_->GetClientSize().x-oldBand-activities_->GetSashSize())*(1000-std::clamp(config.ReadLong("layout/rightSash",700),1L,999L))/1000;
+    const int oldBand=chatCalls_->GetClientSize().x*std::clamp(config.ReadLong("layout/leftSash",320),1L,999L)/1000;
+    const int oldCalls=(chatCalls_->GetClientSize().x-oldBand-activities_->GetSashSize())*(1000-std::clamp(config.ReadLong("layout/rightSash",700),1L,999L))/1000;
     bandWidth_=FromDIP(std::clamp(config.ReadLong("layout/bandWidth",ToDIP(oldBand)),100L,2000L));
     callsWidth_=FromDIP(std::clamp(config.ReadLong("layout/callsWidth",ToDIP(oldCalls)),100L,2000L));
     receiveShare_=std::clamp(config.ReadLong("layout/receiveShare",config.ReadLong("layout/chatSash",550)),1L,999L);fitPanelSizes();
 }
-void MainFrame::layoutRestore(){if(smokeTest_)return;auto* config=wxConfigBase::Get(false);if(!config)return;const auto pane=[&](int id,wxWindow* target,const char* key,bool fallback){const bool shown=config->ReadBool(key,fallback);GetMenuBar()->Check(id,shown);setPaneVisible(target,shown);};pane(FrequencyPane,frequencyPane_,"layout/frequency",true);pane(WaterfallPane,waterfallPane_,"layout/waterfall",true);pane(WaterfallControls,waterfallControls_,"layout/waterfallControls",true);pane(TimingControls,timingControls_,"layout/timingControls",false);const bool band=config->ReadBool("layout/band",true),calls=config->ReadBool("layout/calls",true);GetMenuBar()->Check(BandPane,band);GetMenuBar()->Check(CallsPane,calls);setActivityVisible(true,band);setActivityVisible(false,calls);const bool status=config->ReadBool("layout/status",true);GetStatusBar()->Show(status);GetMenuBar()->Check(Statusbar,status);const bool tips=config->ReadBool("layout/tooltips",true);GetMenuBar()->Check(Tooltips,tips);wxToolTip::Enable(tips);
-    const auto width=std::clamp(config->ReadLong("layout/width",1340),1160L,4000L),height=std::clamp(config->ReadLong("layout/height",810),720L,3000L);SetClientSize(FromDIP(wxSize(width,height)));Centre();root_->Layout();
+void MainFrame::layoutRestore(){if(smokeTest_)return;auto* config=wxConfigBase::Get(false);if(!config)return;const auto pane=[&](int id,wxWindow* target,const char* key,bool fallback){const bool shown=config->ReadBool(key,fallback);GetMenuBar()->Check(id,shown);setPaneVisible(target,shown);};pane(FrequencyPane,frequencyPane_,"layout/frequency",true);pane(WaterfallPane,waterfallPane_,"layout/waterfall",true);pane(WaterfallControls,waterfallControls_,"layout/waterfallControls",false);pane(TimingControls,timingControls_,"layout/timingControls",false);const bool band=config->ReadBool("layout/band",true),calls=config->ReadBool("layout/calls",true);GetMenuBar()->Check(BandPane,band);GetMenuBar()->Check(CallsPane,calls);setActivityVisible(true,band);setActivityVisible(false,calls);const bool status=config->ReadBool("layout/status",true);GetStatusBar()->Show(status);GetMenuBar()->Check(Statusbar,status);const bool tips=config->ReadBool("layout/tooltips",true);GetMenuBar()->Check(Tooltips,tips);wxToolTip::Enable(tips);
+    const auto width=std::clamp(config->ReadLong("layout/width",1340),1160L,4000L),height=std::clamp(config->ReadLong("layout/height",810),720L,3000L);SetClientSize(FromDIP(wxSize(width,height)));
+    if(config->HasEntry("layout/x")&&config->HasEntry("layout/y")){
+        wxPoint saved(config->ReadLong("layout/x",0),config->ReadLong("layout/y",0));wxRect area;
+        for(unsigned i=0;i<wxDisplay::GetCount();++i){const auto monitor=wxDisplay(i).GetClientArea();if(monitor.Contains(saved)){area=monitor;break;}}
+        if(area.IsEmpty())area=wxDisplay(0u).GetClientArea();
+        saved.x=std::clamp(saved.x,area.x,std::max(area.x,area.GetRight()-GetSize().x+1));saved.y=std::clamp(saved.y,area.y,std::max(area.y,area.GetBottom()-GetSize().y+1));Move(saved);
+    }else Centre();normalPosition_=GetPosition();normalClientSize_=GetClientSize();root_->Layout();
     loadPanelSizes(*config);
     for(const auto& [table,key]:std::initializer_list<std::pair<wxDataViewListCtrl*,const char*>>{{bandTable_,"layout/bandHidden"},{callTable_,"layout/callHidden"}}){long fallback=0;for(unsigned i=0;i<table->GetColumnCount();++i)if(table->GetColumn(i)->IsHidden())fallback|=1L<<i;auto mask=config->ReadLong(key,fallback);if(table==bandTable_&&!config->HasEntry("layout/leftSash")&&mask==0)mask=(1L<<3)|(1L<<4);for(unsigned i=0;i<table->GetColumnCount();++i)table->GetColumn(i)->SetHidden((mask&(1L<<i))!=0);fitTable(table,table==bandTable_?5:0);}if(config->ReadBool("layout/maximized",false))Maximize();
-    if(preferences_.connectRigOnStartup)CallAfter([this]{configureEngine();const auto result=engine_.connectRig(rig_);SetStatusText(wxString::FromUTF8(result.message));});if(preferences_.rxOnStartup){if(audio_.tciInput)startupRxPending_=true;else CallAfter([this]{apply({Operation::Monitor,1});});}
+    if(!startupSuppressed_&&preferences_.connectRigOnStartup)CallAfter([this]{configureEngine();const auto result=engine_.connectRig(rig_);SetStatusText(wxString::FromUTF8(result.message));});if(!startupSuppressed_&&preferences_.rxOnStartup){if(audio_.tciInput)startupRxPending_=true;else CallAfter([this]{apply({Operation::Monitor,1});});}
 }
 
 void MainFrame::checkAudio(const std::string& report,std::function<void(bool)> done,const std::string& inputDevice,int inputChannel){audioCheckReport_=report;audioCheckDone_=std::move(done);audio_.inputDevice=inputDevice;audio_.inputChannel=inputChannel;{std::ofstream out(report);out<<"JS8call Pro input-only audio check\nMicrophone authorization: "<<authorizationName(inputAuthorization())<<"\n"<<inputAuthorizationContext()<<"OS request needed: "<<(inputAuthorization()==InputAuthorization::NotDetermined?"YES":"NO — macOS already has an authorization decision")<<"\nWaiting for macOS microphone authorization if needed.\nNo radio/PTT/output or saved audio is used.\n";}wxWeakRef<MainFrame> frame(this);requestInputAuthorization([frame](InputAuthorization state){if(!frame)return;if(!canOpenInput(false,state)){frame->finishAudioCheck("Microphone permission is "+authorizationName(state));return;}frame->audio_.tciInput=false;frame->audio_.saveAudio=0;frame->configureEngine();const auto result=frame->engine_.execute({Operation::Monitor,1});if(!result.ok){frame->finishAudioCheck(result.message);return;}frame->audioChecking_=true;frame->audioCheckSpectra_=0;frame->audioCheckRms_=-120;frame->audioCheckDeadline_=wxGetUTCTimeMillis().GetValue()+3000;});}

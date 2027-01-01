@@ -6,6 +6,7 @@
 #include "core/TextReveal.h"
 #include "engine/RadioEngine.h"
 #include "network/Api.h"
+#include "ui/OnlineTools.h"
 #include "reporting/Reporting.h"
 #include "core/Frequency.h"
 #include "core/BandHopping.h"
@@ -39,19 +40,22 @@ class InputGainKnob;
 class ReplyConfirmation;
 class MainFrame final : public wxFrame {
 public:
-    explicit MainFrame(bool smokeTest,const wxString& profileRoot={},const wxString& configuration={},std::function<void(wxString)> switchProfile={},const wxString& baseRoot={},std::function<void(wxString)> switchRig={});
+    explicit MainFrame(bool smokeTest,const wxString& profileRoot={},const wxString& configuration={},std::function<void(wxString)> switchProfile={},const wxString& baseRoot={},std::function<void(wxString)> switchRig={},const wxString& usersRoot={},std::function<void(wxString,wxString)> switchUserRadio={});
+    void suppressStartup(){startupSuppressed_=true;startupTxPending_=false;}
     bool smokeCheck();
     void setTheme(UiTheme);
     Result replayAudio(const std::string& path, bool realtime = true);
     void checkAudio(const std::string& report,std::function<void(bool)> done,const std::string& inputDevice={},int inputChannel=0);
     bool hasDecodedActivity() const { return !bandActivity_.empty(); }
 private:
+    void userProfiles();
     void buildMenus();
     wxPanel* buildFrequency(wxWindow* parent);
     wxPanel* buildOperatingControls(wxWindow* parent);
     wxPanel* buildActivities(wxWindow* parent);
     wxPanel* buildComposition(wxWindow* parent);
     wxPanel* buildWaterfall(wxWindow* parent);
+    wxPanel* buildAudioControls(wxWindow* parent);
     void apply(Command command, bool announce = true);
     void refreshState();
     void tick();
@@ -115,6 +119,7 @@ private:
     int bandWidth_=0,callsWidth_=0,receiveShare_=550;
     wxSplitterWindow* activeDivider_=nullptr;
     bool fittingPanels_=false,panelFitPending_=false,layoutReady_=false;
+    wxPoint normalPosition_; wxSize normalClientSize_;
     void syncApprovals(const MessagingStatus&);
     wxWeakRef<ReplyConfirmation> replyConfirmation_;
     void keyboardHelp();
@@ -170,6 +175,7 @@ private:
     std::int64_t receiveDial_=0;
     std::string receiveCall_,decodedReceiveText_;
     bool smokeTest_;
+    bool startupSuppressed_=false;
     bool startupTxPending_=false,startupRxPending_=false;std::int64_t lastMonitoredDial_=0;
     bool inputPermissionPending_=false;
     bool audioChecking_=false;std::int64_t audioCheckDeadline_=0;int audioCheckSpectra_=0;float audioCheckRms_=-120;
@@ -179,10 +185,12 @@ private:
     ConsoleButton* cq_=nullptr;
     wxStaticText* composerStats_=nullptr;
     std::int64_t composerChanged_=0,lastSessionSave_=0;
-    wxString profileRoot_,configuration_,baseRoot_;
+    wxString profileRoot_,configuration_,baseRoot_,usersRoot_;
+    std::function<void(wxString,wxString)> switchUserRadio_;
     std::string importedTranscript_;
     std::function<void(wxString)> switchRig_;
     std::function<void(wxString)> switchProfile_;
+    OnlineTools online_;
     wxTimer timer_{this};
     wxTimer receivePrinterTimer_{this};
     wxLongLong_t lastAgeSecond_ = 0;
@@ -192,6 +200,8 @@ private:
     wxPanel* chatPane_=nullptr;
     wxPanel* bandPane_ = nullptr;
     wxPanel* callsPane_ = nullptr;
+    wxPanel* callActivityPane_ = nullptr;
+    wxPanel* leftConsolePane_ = nullptr;
     wxPanel* waterfallPane_ = nullptr;
     wxPanel* waterfallControls_ = nullptr;
     wxPanel* timingControls_ = nullptr;

@@ -22,6 +22,7 @@ struct MessagingContext {
     StationState station;
     std::string selectedCall;
     bool armed=false,monitoring=false,busy=false,replay=false,radioReady=false;
+    std::string eot="♢";
 };
 // Match MainWindow's PriorityLow / PriorityNormal / PriorityHigh.
 inline constexpr int messagePriorityLow=10,messagePriorityNormal=100,messagePriorityHigh=1000;
@@ -58,6 +59,8 @@ public:
     void clearHeard(const std::string& call={},bool allBands=false);
     MessagingSettings settings() const;
     void touch(std::int64_t nowMs);
+    void receiveFrame(const JS8::Event::Decoded&,const MessagingContext&,std::int64_t nowMs,bool replay=false);
+    void receiveDirectedLog(const Activity&,const MessagingContext&,std::int64_t nowMs);
     void receive(const Activity&,const MessagingContext&,std::int64_t nowMs);
     std::optional<PendingMessage> next(const MessagingContext&,std::int64_t nowMs);
     std::optional<PendingMessage> prepare(const MessagingContext&,std::int64_t nowMs);

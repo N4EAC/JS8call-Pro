@@ -42,6 +42,7 @@ std::optional<Activity> MessageEngine::accept(const JS8::Event::Decoded& decoded
         buffer = {}; buffer.activity.messageId = nextId_++; buffer.activity.utcMs = utcMs;
     }
     auto& a = buffer.activity;
+    a.directedLog.reset();
     a.compoundBuffered=a.compoundBuffered||(!unpacked.heartbeat&&!unpacked.compound.empty());
     if(buffer.lastMs&&utcMs-buffer.lastMs>mode(static_cast<Speed>(decoded.mode)).periodSeconds*1500LL)a.sequenceValid=false;
     a.frameText=unpacked.text;a.bits=decoded.type;a.observedMs=observedMs?observedMs:utcMs;a.replay=replay;
@@ -54,6 +55,8 @@ std::optional<Activity> MessageEngine::accept(const JS8::Event::Decoded& decoded
         a.command = unpacked.cq ? " CQ" : " HEARTBEAT"; buffer.payload = unpacked.extra;
         a.extra=unpacked.extra;
         buffer.heartbeatDisplay=unpacked.text;
+        buffer.logCommand=DirectedLog{a.from,a.to,a.command,{},unpacked.cq?unpacked.text:std::string{},decoded.snr,decoded.type};
+        buffer.logData.clear();buffer.logBuffered=false;buffer.logEmitted=false;
     }
     if (!unpacked.heartbeat && !unpacked.compound.empty()) {
         if(unpacked.directed.empty())buffer.compounds.push_back(unpacked.compound);
@@ -66,8 +69,11 @@ std::optional<Activity> MessageEngine::accept(const JS8::Event::Decoded& decoded
         a.from = unpacked.directed[0]; a.to = unpacked.directed[1]; a.command = unpacked.directed[2];
         a.extra=unpacked.directed.size()>3?unpacked.directed[3]:std::string{};
         if (unpacked.directed.size() > 3) buffer.payload += unpacked.directed[3];
+        buffer.logCommand=DirectedLog{a.from,a.to,a.command,a.extra,{},decoded.snr,decoded.type};
+        buffer.logData.clear();buffer.logBuffered=unpacked.commandBuffered;buffer.logEmitted=false;
     } else if (unpacked.frameType == 4) {
         buffer.payload += unpacked.text;
+        buffer.logData += unpacked.text;
         if(!buffer.heartbeatDisplay.empty())buffer.heartbeatDisplay+=unpacked.text;
     }
     if (a.from == "<....>" && !buffer.compounds.empty()) { a.from = buffer.compounds.front(); buffer.compounds.pop_front(); }
@@ -89,6 +95,13 @@ std::optional<Activity> MessageEngine::accept(const JS8::Event::Decoded& decoded
     if(!buffer.heartbeatDisplay.empty()) {
         a.text=buffer.heartbeatDisplay;
         const auto last=a.text.find_last_not_of(' ');if(last!=std::string::npos)a.text.resize(last+1);
+    }
+    if(buffer.logCommand&&!buffer.logEmitted&&a.from!="<....>"&&a.to!="<....>"&&(!buffer.logBuffered||a.complete)){
+        auto record=*buffer.logCommand;record.from=a.from;record.to=a.to;
+        if(a.complete)record.bits|=2;
+        bool valid=true;
+        if(buffer.logBuffered){record.text=buffer.logData;valid=validateMessagePayload(record.command,record.text);}
+        if(valid){a.directedLog=std::move(record);buffer.logEmitted=true;}
     }
     return a;
 }

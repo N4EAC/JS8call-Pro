@@ -22,6 +22,7 @@ struct AudioConfiguration {
     int saveAudio=0; // 0 off, 1 decoded windows, 2 all windows
     std::string recordingDirectory;
     int tuneAttenuationDb=-12;
+    int txGainDb=0,tuneGainDb=0; // Relative trim; the saved absolute levels remain the baseline.
 };
 class TransmitAudio {
 public:
@@ -44,6 +45,7 @@ struct EngineConfiguration {
     bool forceIdentify=true;
     int filterCenterHz=-1,spectrumFps=10;
     bool enhancedDecoder=false;
+    std::string eot="♢";
 };
 struct EngineStatus {
     bool monitoring = false, transmitting = false, armed = false, decoding = false, replay = false;

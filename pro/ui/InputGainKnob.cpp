@@ -9,7 +9,6 @@
 namespace js8pro {
 InputGainKnob::InputGainKnob(wxWindow* parent,int value,std::function<void(int)> changed,bool transmit)
     :wxControl(parent,wxID_ANY,wxDefaultPosition,parent->FromDIP(wxSize(83,74)),wxBORDER_NONE),changed_(std::move(changed)),transmit_(transmit) {
-    if(transmit_){minimum_=-60;maximum_=0;reset_=-12;}
     SetMinSize(FromDIP(wxSize(83,74)));SetMaxSize(FromDIP(wxSize(83,74)));SetBackgroundStyle(wxBG_STYLE_PAINT);setTheme(theme_);setValue(value);tooltip();
     Bind(wxEVT_PAINT,&InputGainKnob::paint,this);
     Bind(wxEVT_LEFT_DOWN,[this](wxMouseEvent& e){SetFocus();dragging_=true;dragY_=e.GetY();dragValue_=value_;CaptureMouse();});
@@ -34,7 +33,7 @@ void InputGainKnob::setValue(int value,bool notify) {
 }
 void InputGainKnob::tooltip(){
     SetName(transmit_?(tuning_?"Tune output level":"Transmit output level"):"Input gain");
-    SetToolTip(transmit_?"Output level: −60 to 0 dBFS. Controls TX normally, and the independent tune level during TUNE. Drag, scroll or use arrow keys. Home/double-click resets to −12 dBFS. Saved automatically.":"RX software gain: −24 to +24 dB. Drag, scroll or use arrow keys. Home/double-click resets to 0 dB. Saved automatically.");
+    SetToolTip(transmit_?"Relative output gain: −24 to +24 dB over the saved TX/tune level. 0 dB adds no gain. Effective audio is limited to digital full scale. Drag, scroll or use arrows; Home/double-click returns to 0 dB. Saved per profile.":"RX software gain: −24 to +24 dB. Drag, scroll or use arrow keys. Home/double-click resets to 0 dB. Saved automatically.");
 }
 void InputGainKnob::setTuning(bool value){if(tuning_==value)return;tuning_=value;tooltip();Refresh();}
 void InputGainKnob::setTheme(UiTheme theme){

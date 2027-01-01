@@ -49,7 +49,7 @@ void AnalogVuMeter::paint(wxPaintEvent&){
     const double w=174,h=96,cx=87,cy=89,r=62;
     g.SetPen(wxPen(dark?wxColour(96,102,108):wxColour(128,139,148),1));g.SetBrush(g.CreateLinearGradientBrush(0,0,0,h,dark?wxColour(86,92,98):wxColour(238,242,245),dark?wxColour(19,22,26):wxColour(152,163,173)));g.DrawRoundedRectangle(.5,.5,w-1,h-1,7);
     g.SetPen(wxPen(dark?wxColour(5,7,9):wxColour(98,107,113),1));g.SetBrush(wxBrush(dark?wxColour(7,10,12):wxColour(177,183,178)));g.DrawRoundedRectangle(3,3,w-6,h-6,5);
-    g.SetPen(wxPen(dark?wxColour(57,63,65):wxColour(171,173,158),1));g.SetBrush(g.CreateLinearGradientBrush(0,6,0,h-9,dark?wxColour(43,48,48):wxColour(250,248,234),dark?wxColour(16,22,24):wxColour(231,231,213)));g.DrawRoundedRectangle(6,6,w-12,h-12,4);
+    g.SetPen(wxPen(dark?wxColour(57,63,65):wxColour(171,173,158),1));g.SetBrush(g.CreateLinearGradientBrush(0,6,0,h-9,theme_==UiTheme::Gray?wxColour(235,238,239):dark?wxColour(43,48,48):wxColour(250,248,234),theme_==UiTheme::Gray?wxColour(214,218,218):dark?wxColour(16,22,24):wxColour(231,231,213)));g.DrawRoundedRectangle(6,6,w-12,h-12,4);
     const auto point=[&](double pos,double radius){const auto a=angle(pos);return wxPoint2DDouble(cx+radius*std::cos(a),cy+radius*std::sin(a));};
     const auto arc=[&](double start,double end,double radius,const wxColour& color,double width){auto p=g.CreatePath();for(int n=0;n<=80;++n){const auto q=point(start+(end-start)*n/80,radius);if(!n)p.MoveToPoint(q);else p.AddLineToPoint(q);}g.SetPen(wxPen(color,width));g.StrokePath(p);};
     arc(0,1,r,scale,1);arc(deflection(0),1,r,dark?wxColour(210,65,51):wxColour(185,47,34),3);arc(0,1,r-10,dark?wxColour(98,111,110):wxColour(123,130,117),1);

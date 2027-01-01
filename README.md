@@ -4,18 +4,18 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.5)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.7)
 
 ## Current update
 
-Dynamic API station values now remain separate from saved settings, with upstream fallback/enable behavior and safe settings editing. Original-settings import retains simultaneous decoding and correctly parses on-disk true/false flags while preserving legacy numeric flags. CQ macro normalization is consistent with CQ actions, and interrupted TX logs contain only text actually sent. [Parity review](docs/js8call-pro/BETA-1-PARITY-REVIEW-2.md).
+BETA 1.7 adds GRAY, remembered window geometry/position, a permanent right-side VU/gain column, a cached waterfall, relative TX/TUNE trim, user/radio profiles, notification previews, public issue reporting, update checks/install/relaunch and scheduled weather drafts. The VU and knobs remain visible when the spectrum/waterfall is hidden. [Behavior and limitations](docs/js8call-pro/BETA-1.7.md).
 
-The LIGHT/DARK VU and knob themes, receive routing, progressive chat and previous messaging fixes remain included. Four JS8 speeds are provided; CW identification remains inactive. Panel widths are preserved.
+It also corrects receive logs to the original raw-frame ALL.TXT and command-level DIRECTED.TXT representation. [Upstream comparison](docs/js8call-pro/RECEIVE-LOG-PARITY.md). Existing preferences, histories, preferred panel widths, four speeds and the tested 0.21.5 TCI transport remain. CW identification stays inactive.
 
 ## Included
 
 - Band Activity on the left, live receive/transmit conversation in the center, Call Activity on the right; saved panel widths and split positions.
-- Light/dark themes, scalable console text and selectable monospaced fonts; Monaco is the default where installed, with a platform fallback.
+- Light/dark/gray themes, scalable console text and selectable monospaced fonts; Monaco is the default where installed, with a platform fallback.
 - Compact waterfall, analog level meter with clip indicator, paired RX/TX gain knobs and cycle progress display.
 - Upstream message encoding, four JS8 speeds, live decoded activity, directed commands, heartbeat/ACK scheduling, AUTO reply gates, relay/store-and-forward, inbox, saved messages and logging.
 - Hamlib CAT/PTT, Commander/HRD drivers and TCI CAT/network audio. Original Windows OmniRig sources are included; Windows operation is unverified.
@@ -34,7 +34,7 @@ Download the ZIP and SHA256SUMS from the release, verify the checksum, extract *
 
 See [BUILDING.md](docs/BUILDING.md). The interface uses wxWidgets; preserved codec and network driver internals use Qt **Core/Network**, without Qt Widgets or the upstream GUI. The root tree retains upstream source required by the Pro build; configure **`pro/`**, not the root project.
 
-The parity source passed **31/31 tests in optimized Release, Debug and ASan/UBSan**, with leak detection disabled for the sanitizer run. Earlier light/dark native smoke checks remain historical evidence; the panel/layout and font code are unchanged. See the [parity review](docs/js8call-pro/BETA-1-PARITY-REVIEW.md). These checks use prerecorded input, synthetic waveforms and mock/local-emulator connections; they do not certify a physical radio, RF output or every TCI server. See [validation and beta limitations](docs/BETA-1.md).
+The current source is validated with the complete offline regression suite in optimized Release, Debug and ASan/UBSan, plus native UI checks. [Results and limitations](docs/BETA-1.md). Tests use recorded input, synthetic waveforms, temporary files and loopback mocks. Physical radio/RF acceptance, live notification output, real issue submission and production self-update are outside offline validation.
 
 ## Configuration
 
