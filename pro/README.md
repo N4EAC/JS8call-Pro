@@ -145,3 +145,7 @@ Physical radio PTT/CAT, on-air interoperability, overnight/field endurance and o
 Source changes use GPL-3.0-or-later; preserve original and third-party notices and see [COPYING](../COPYING).
 
 BETA 1.15 matches upstream activity SNR formatting and millisecond drift precision, and adds ACK/CQ, UTC-age and full-message tooltips. Raw telemetry, saved settings and panel widths remain unchanged.
+
+BETA 1.16 labels existing Turbo as Turbo (40), enables Ultra (60), preserves sparse IDs/settings, and adds the independent offline station map. Station identity moves to the title bar with SETTINGS/MAP buttons and a blinking TX block cursor. See docs/js8call-pro/BETA-1.16-SPEEDS-AND-MAP.md for map controls, interoperability evidence and limits.
+
+The station map includes optional visible street tiles for roads/local names, an adaptive Maidenhead GRID layer and offline standard UTC-offset regions. Street detail requires internet or cached tiles; the timezone legend distinguishes standard offsets from DST.

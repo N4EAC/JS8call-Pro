@@ -13,6 +13,7 @@
 #include "ui/SlotProgress.h"
 #include "ui/MessagingDialogs.h"
 #include "ui/Branding.h"
+#include "ui/BlockCaret.h"
 #include "ui/Capture.h"
 #include "ui/ConsoleButton.h"
 #include "core/Frequency.h"
@@ -25,6 +26,7 @@
 #include "core/Keyboard.h"
 #include "session/Session.h"
 #include <wx/weakref.h>
+#include <wx/tglbtn.h>
 #include <wx/dcmemory.h>
 #include <wx/wrapsizer.h>
 #include <wx/scrolwin.h>
@@ -68,7 +70,7 @@ enum Id {
     Frequency = wxID_HIGHEST + 100, Offset, DeselectStation, BandPane, CallsPane, WaterfallPane,
     FrequencyPane, WaterfallControls, TimingControls, Statusbar, Fullscreen, LockCallsWidth,
     ClearBand, ClearCalls, ClearRx, ClearAll, FocusReply, FocusRx, FocusBand,
-    FocusCalls, ModeNormal, ModeFast, ModeTurbo, ModeSlow, Halt, ResetFrames,
+    FocusCalls, ModeNormal, ModeFast, ModeTurbo, ModeSlow, ModeUltra, Halt, ResetFrames,
     Tooltips, Copyright, Inbox, BandColumns, CallColumns, MonitorRx, Transmitter,
     ReplayAudio, MultiDecode, EnhancedRx, LightTheme, DarkTheme, GrayTheme, ConsoleFonts, ConnectRig, DisconnectRig, TuneRig, MessageAuto, MessageHb, MessageAck, RepeatCq, PendingMessages, SavedEditor, LogDirectory, ViewLogbook, HeartbeatNow, CqNow, ReportingSpot, ShowHeartbeats, SortBand, SortCalls, EraseAllLog, EraseQsoLog, WaterfallDisplay, UpstreamReleases, Configurations, SaveAudio, BandHopping, HoppingEnabled, ImportOriginal, Shortcuts, AddStation, UserProfiles, ReportIssue, CheckUpdates, WeatherBulletin, GhostNetHelp, WeatherHelp
 };
@@ -413,7 +415,7 @@ void MainFrame::buildMenus() {
             bandWidth_=callsWidth_=0;receiveShare_=550;fitPanelSizes();
             break;
         default:
-            if (e.GetId() >= ModeNormal && e.GetId() <= ModeSlow)
+            if (e.GetId() >= ModeNormal && e.GetId() <= ModeUltra)
                 apply({Operation::SetSpeed, static_cast<int>(modes[e.GetId() - ModeNormal].speed)});
         }
     });
@@ -453,10 +455,8 @@ wxPanel* MainFrame::buildFrequency(wxWindow* parent) {
     utc_ = new wxStaticText(panel,wxID_ANY,"00:00:00 UTC",wxDefaultPosition,wxDefaultSize,wxST_NO_AUTORESIZE|wxALIGN_CENTER_HORIZONTAL);
     utc_->SetFont(wxFontInfo(14).Family(wxFONTFAMILY_TELETYPE).Bold());utc_->SetMinSize(FromDIP(wxSize(166,-1)));utc_->SetName("UTC clock");
     row->Add(utc_, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(14));
-    row->Add(label(panel, "Station:"), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(6));
-    identity_ = new wxStaticText(panel,wxID_ANY,"Station not configured",wxDefaultPosition,wxDefaultSize,wxST_NO_AUTORESIZE|wxST_ELLIPSIZE_END|wxALIGN_CENTER_HORIZONTAL);
-    identity_->SetFont(GetFont().Bold());identity_->SetMinSize(FromDIP(wxSize(150,-1)));identity_->SetName("Station callsign and grid");
-    row->Add(identity_, 1, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(12));
+    button(panel,row,"SETTINGS",[this]{keyboardCommand(wxID_PREFERENCES);},"Open station, radio, audio and application settings.");
+    button(panel,row,"MAP",[this]{showMap();},"Open the independent station map. Collection can continue while the map is closed.");
     row->Add(label(panel, "Speed:"), 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(6));
     speed_ = new wxChoice(panel, wxID_ANY);
     for (const auto& m : modes) speed_->Append(wxString::Format("%s · %d s", wxString::FromUTF8(m.name).Upper(), m.periodSeconds));
@@ -575,6 +575,7 @@ wxPanel* MainFrame::buildComposition(wxWindow* parent) {
     auto* panel = surface(parent); auto* layout = new wxBoxSizer(wxVERTICAL);auto* heading=label(panel,"TRANSMIT");heading->SetFont(GetFont().Bold());layout->Add(heading,0,wxLEFT|wxTOP|wxBOTTOM,FromDIP(6));
     composer_ = new wxTextCtrl(panel, wxID_ANY, {}, wxDefaultPosition, FromDIP(wxSize(-1, 34)), wxTE_MULTILINE);
     composer_->ForceUpper();
+    installBlockCaret(*composer_);
     composer_->ChangeValue(wxString::FromUTF8(station_.state().draft));
     composer_->SetHint("Compose a message · enable TX audio before sending");
     composer_->SetFont(wxFontInfo(12).Family(wxFONTFAMILY_TELETYPE));
@@ -861,6 +862,7 @@ Result MainFrame::replayAudio(const std::string& path, bool realtime) {
     configureEngine(); waterfall_->clearData(); return engine_.replay(path,realtime);
 }
 void MainFrame::receiveActivity(const Activity& activity) {
+    stationMap_.receive(activity,wxGetUTCTimeMillis().GetValue());
     api_.activity(activity,preferences_.eot);
     if(!activity.replay && !station_.state().settings.callsign.empty() && baseCall(activity.from)==baseCall(station_.state().settings.callsign)
         && lastOwnTransmitMs_ && std::llabs(activity.lastUtcMs-lastOwnTransmitMs_)<5*mode(activity.speed).periodSeconds*1000LL)return;
@@ -1026,7 +1028,8 @@ void MainFrame::refreshState() {
         speed_->SetSelection(static_cast<int>(i));
     }
     const auto call = s.settings.callsign.empty() ? "Station not configured" : s.settings.callsign + " / " + s.settings.grid;
-    identity_->SetLabel(wxString::FromUTF8(call));
+    SetTitle(wxString(JS8PRO_TITLE)+" — "+wxString::FromUTF8(call)+(configuration_.empty()?wxString{}:" — "+configuration_));
+    stationMap_.identity(s.settings.callsign,s.settings.grid);
     offset_->SetValue(automaticTxOffset_.value_or(s.offsetHz));filterWidth_->SetRange(minimumFilterWidth(s.speed),5000);filterWidth_->SetValue(s.filterWidthHz);filterWidth_->Enable(s.filterEnabled);drift_->SetValue(s.driftMs);
     filter_->SetValue(s.filterEnabled);
     waterfall_->setFilter(preferences_.filterFollow?automaticTxOffset_.value_or(s.offsetHz):preferences_.filterCenter,preferences_.filterOpacity);
@@ -1041,6 +1044,7 @@ void MainFrame::refreshState() {
     root_->Layout();
 }
 void MainFrame::tick() {
+    stationMap_.tick(wxGetUTCTimeMillis().GetValue());if(mapWindow_&&mapRevision_!=stationMap_.revision){mapRevision_=stationMap_.revision;mapWindow_->synchronize();}
     if(engine_.messageStore()->metadataRevision()!=metadataRevision_){refreshContacts();renderActivities();refreshState();}
     online_.tick(smokeTest_,wxString::FromUTF8(station_.state().settings.grid),[this](wxString text){const wxString prefix="Weather bulletin draft ready: ";if(text.StartsWith(prefix)&&composer_->IsEditable()&&composer_->GetValue().empty()){draft(text.Mid(prefix.size()));SetStatusText("Weather bulletin draft prepared; review before sending.");}else SetStatusText(text);});
     if(const auto error=notificationPlayer_.error();!error.empty())SetStatusText("Notification audio: "+wxString::FromUTF8(error));
@@ -1121,6 +1125,7 @@ void MainFrame::draft(const wxString& text) {
     composer_->SetValue(text.Upper()); composer_->SetFocus(); composer_->SetInsertionPointEnd();
     SetStatusText("Draft prepared.");
 }
+void MainFrame::showMap(){if(!mapWindow_)mapWindow_=new WorldMap(this,stationMap_,[this]{if(!smokeTest_)saveSettings();},smokeTest_,profileRoot_+"/map-cache");mapWindow_->synchronize();mapWindow_->Show();mapWindow_->Raise();}
 void MainFrame::rebuildBands(){frequencies_=frequenciesForRegion(withGhostNetPresets(frequencyPresets(preferences_.frequencies)),preferences_.region);band_->Clear();for(const auto& f:frequencies_)band_->Append(wxString::FromUTF8(f.name));band_->Append("Custom");}
 void MainFrame::userProfiles(){
     if(smokeTest_||!switchUserRadio_)return;
@@ -1403,6 +1408,7 @@ void MainFrame::receiveTransmit(const TransmitEvent& tx) {
     else if(tx.id==automaticTxId_&&(tx.state=="Sent"||tx.state=="Halted"||tx.state=="Failed"||tx.state=="Cancelled")){automaticTxId_=0;automaticTxOffset_.reset();showTransmitOffset();}
     if(!tx.displayText.empty())preferences_.previousMessage=wireText(tx.displayText);
     api_.transmit(tx);
+    if(tx.state=="Transmitting"&&!tx.displayText.empty()){const auto payload=wireText(tx.sourceText.empty()?tx.text:tx.sourceText);const auto calls=parseCallsigns(payload);for(const auto& call:calls)if(baseCall(call)!=baseCall(station_.state().settings.callsign)){stationMap_.contacted(call,tx.utcMs);break;}}
     // Upstream processTxQueue exposes the outgoing payload in its composer.
     // ChangeValue avoids treating the already queued automatic message as a typeahead edit.
     if(tx.state=="Queued"&&tx.automatic&&station_.state().draft.empty()) {
@@ -1515,6 +1521,8 @@ void MainFrame::loadSettings() {
     for(const auto& [path,levels]:std::initializer_list<std::pair<const char*,std::map<std::string,int>*>>{{"/power/tx",&txLevels_},{"/power/tune",&tuneLevels_}}){const auto old=config->GetPath();config->SetPath(path);wxString name;long index;bool more=config->GetFirstEntry(name,index);while(more){(*levels)[name.ToStdString()]=std::clamp(static_cast<int>(config->ReadLong(name,-12)),-60,0);more=config->GetNextEntry(name,index);}config->SetPath(old);}
     const auto currentBand=bandForFrequency(station_.state().requestedDialHz);if(preferences_.txPowerMemory&&txLevels_.contains(currentBand))audio_.attenuationDb=txLevels_[currentBand];if(preferences_.tunePowerMemory&&tuneLevels_.contains(currentBand))audio_.tuneAttenuationDb=tuneLevels_[currentBand];
     for(int k=0;k<7;++k)preferences_.notificationFiles[k]=config->Read(wxString::Format("ui/notificationFile%d",k),"").ToStdString();
+    stationMap_.streets=config->ReadBool("map/streets",true);stationMap_.gridLayer=config->ReadBool("map/grid",false);stationMap_.timezones=config->ReadBool("map/timezones",false);stationMap_.tileUrl=config->Read("map/tileUrl","https://tile.openstreetmap.org/{z}/{x}/{y}.png").ToStdString();
+    stationMap_.enabled=config->ReadBool("map/enabled",true);stationMap_.autoZoom=config->ReadBool("map/autoZoom",true);stationMap_.theme=std::clamp(int(config->ReadLong("map/theme",1)),0,3);
     preferences_.region=std::clamp(static_cast<int>(config->ReadLong("ui/region",0)),0,3);
     preferences_.filterFollow=config->ReadBool("ui/filterFollow",false);preferences_.paletteData=config->Read("ui/paletteData","").ToStdString();
     preferences_.flatten=config->ReadBool("ui/flatten",false);preferences_.decodeAttempts=config->ReadBool("ui/decodeAttempts",false);preferences_.enhancedDecoder=config->ReadBool("ui/enhancedDecoder",false);preferences_.waterfallPalette=config->Read("ui/waterfallPalette","").ToStdString();
@@ -1563,6 +1571,8 @@ void MainFrame::loadSettings() {
 }
 void MainFrame::saveSettings() {
     auto* config = wxConfigBase::Get(false); if (!config) return;
+    config->Write("map/streets",stationMap_.streets);config->Write("map/grid",stationMap_.gridLayer);config->Write("map/timezones",stationMap_.timezones);config->Write("map/tileUrl",wxString::FromUTF8(stationMap_.tileUrl));
+    config->Write("map/enabled",stationMap_.enabled);config->Write("map/autoZoom",stationMap_.autoZoom);config->Write("map/theme",stationMap_.theme);
     config->Write("decode/multi",multiDecode_);
     if(root_&&layoutReady_){savePanelSizes(*config);for(const auto& [key,pane]:std::initializer_list<std::pair<const char*,wxWindow*>>{{"frequency",frequencyPane_},{"waterfall",waterfallPane_},{"waterfallControls",waterfallControls_},{"timingControls",timingControls_}})config->Write("layout/"+wxString(key),pane->IsShown());config->Write("layout/band",bandVisible_);config->Write("layout/calls",callsVisible_);config->Write("layout/status",GetStatusBar()->IsShown());config->Write("layout/tooltips",GetMenuBar()->IsChecked(Tooltips));if(normalClientSize_.IsFullySpecified()){const auto size=ToDIP(normalClientSize_);config->Write("layout/width",size.x);config->Write("layout/height",size.y);config->Write("layout/x",normalPosition_.x);config->Write("layout/y",normalPosition_.y);}config->Write("layout/maximized",IsMaximized());if(activities_->IsSplit()&&activities_->GetClientSize().x)config->Write("layout/leftSash",activities_->GetSashPosition()*1000/activities_->GetClientSize().x);if(chatCalls_->IsSplit()&&chatCalls_->GetClientSize().x)config->Write("layout/rightSash",chatCalls_->GetSashPosition()*1000/chatCalls_->GetClientSize().x);if(chatText_->GetClientSize().y)config->Write("layout/chatSash",chatText_->GetSashPosition()*1000/chatText_->GetClientSize().y);for(const auto& [table,key]:std::initializer_list<std::pair<wxDataViewListCtrl*,const char*>>{{bandTable_,"layout/bandHidden"},{callTable_,"layout/callHidden"}}){long mask=0;for(unsigned i=0;i<table->GetColumnCount();++i)if(table->GetColumn(i)->IsHidden())mask|=1L<<i;config->Write(key,mask);}}
     config->Write("hopping/enabled",hoppingEnabled_);config->Write("hopping/schedule",wxString::FromUTF8(hopSchedule(hopWindows_)));
@@ -1636,7 +1646,7 @@ bool MainFrame::smokeCheck() {
     if(!slotProgress_||slotProgress_->timing().active||slotProgress_->timing().elapsedMs!=0||slotProgress_->GetSize().x<FromDIP(150))return fail(__LINE__);
     if(!GetMenuBar()->FindItem(GhostNetHelp)||!GetMenuBar()->FindItem(WeatherHelp)||std::string(ghostNetReferenceUrl)!="https://github.com/N4EAC/JS8call-Pro/blob/main/docs/ghostnet_version_1.5.pdf")return fail(__LINE__);
     keyboardCommand(WeatherHelp);
-    if (!GetIcon().IsOk() || speed_->GetCount() != 4 || !GetMenuBar()->FindItem(ModeNormal)) return fail(__LINE__);
+    if (!GetIcon().IsOk() || speed_->GetCount() != modes.size() || !GetMenuBar()->FindItem(ModeNormal)) return fail(__LINE__);
     if (bandTable_->GetColumnCount() != 6 || callTable_->GetColumnCount() != 13 || send_->IsEnabled()) return fail(__LINE__);
     if (dial_->GetValue() != wxString::FromUTF8(formatDial(station_.state().requestedDialHz))) return fail(__LINE__);
     const auto width = activities_->GetClientSize().x;
@@ -1654,7 +1664,7 @@ bool MainFrame::smokeCheck() {
     for(auto* child:rx_->GetParent()->GetChildren())if(auto* b=dynamic_cast<ConsoleButton*>(child))if(b->GetSize()!=rx_->GetSize()||b->GetFont()!=rx_->GetFont())return fail(__LINE__);
     if(!checkCommands())return fail(__LINE__);
 
-    if(utc_->GetBackgroundColour()!=utc_->GetParent()->GetBackgroundColour()||identity_->GetBackgroundColour()!=identity_->GetParent()->GetBackgroundColour())return fail(__LINE__);
+    if(utc_->GetBackgroundColour()!=utc_->GetParent()->GetBackgroundColour())return fail(__LINE__);
     const auto groupSettings=engine_.messagingStatus().settings;const int beforeBand=bandWidth_,beforeCalls=callsWidth_,beforeShare=receiveShare_;
     if(!addStationAddress("@TEST"))return fail(__LINE__);
     if(engine_.messagingStatus().settings.groups!=std::vector<std::string>{"@TEST"}||callTable_->GetTextValue(0,0)!="@ALLCALL"||callTable_->GetTextValue(1,0)!="@TEST"||!callTable_->GetTextValue(1,1).empty()||!callTable_->GetTextValue(1,3).empty())return fail(__LINE__);
@@ -2122,6 +2132,20 @@ bool MainFrame::smokeCheck() {
         if(!disabled||station_.state().filterEnabled||filterWidth_->IsEnabled()||station_.state().offsetHz!=expected)return fail(__LINE__);
         preferences_=savedUi;station_.dispatch({Operation::SetSpeed,int(saved.speed)});station_.dispatch({Operation::SetFilterWidth,saved.filterWidthHz});station_.dispatch({Operation::SetFilter,saved.filterEnabled});station_.dispatch({Operation::SetOffset,saved.offsetHz});engine_.configureMessaging(savedMessaging);configureEngine();refreshState();
         if(bandWidth_!=savedBandWidth||callsWidth_!=savedCallWidth||receiveShare_!=savedShare||callsWidthLocked_!=savedLock)return fail(__LINE__);
+    }
+    {
+        const auto saved=stationMap_;const int bandWidth=bandWidth_,callWidth=callsWidth_,share=receiveShare_;const bool locked=callsWidthLocked_;
+        if(!hasBlockCaret(*composer_)||!FindWindowByLabel("SETTINGS",this)||!FindWindowByLabel("MAP",this)||!GetTitle().StartsWith(JS8PRO_TITLE)||GetTitle().Find(wxString::FromUTF8(station_.state().settings.callsign))==wxNOT_FOUND)return fail(__LINE__);
+        const auto originalSpeed=station_.state().speed;const auto originalFilter=station_.state().filterWidthHz;keyboardCommand(ModeUltra);if(station_.state().speed!=Speed::Ultra||filterWidth_->GetMin()!=350||speed_->GetCount()!=5)return fail(__LINE__);apply({Operation::SetSpeed,int(originalSpeed)},false);station_.dispatch({Operation::SetFilterWidth,originalFilter});refreshState();
+        stationMap_.clear();stationMap_.identity("N0CALL","EM73");stationMap_.enabled=true;stationMap_.autoZoom=false;
+        Activity a;a.complete=true;a.utcMs=a.lastUtcMs=wxGetUTCTimeMillis().GetValue();a.messageId=300001;a.from="K1ABC";a.grid="FN31PR";a.command=" HEARTBEAT";a.to="@HB";stationMap_.receive(a,a.utcMs);
+        a.from="G4ABC";a.grid="IO91WM";a.command=" CQ";a.messageId++;stationMap_.receive(a,a.utcMs);a.from="VK2ABC";a.grid="QF56";a.command=" SNR";a.to="N0CALL";a.messageId++;stationMap_.receive(a,a.utcMs);
+        showMap();mapWindow_->Layout();wxYieldIfNeeded();if(!mapWindow_->interactionCheck()||!mapWindow_->layerCheck())return fail(__LINE__);wxString screenshots;if(wxGetEnv("JS8PRO_MAP_CAPTURE",&screenshots)){if(!mapWindow_->layerCheck(screenshots+"/map-street-fixture.png"))return fail(__LINE__);stationMap_.gridLayer=true;stationMap_.timezones=true;mapWindow_->synchronize();mapWindow_->Update();if(!mapWindow_->screenshot(screenshots+"/map-layers.png"))return fail(__LINE__);stationMap_.gridLayer=false;stationMap_.timezones=false;for(int theme=0;theme<4;++theme){stationMap_.theme=theme;mapWindow_->synchronize();mapWindow_->Update();if(!mapWindow_->screenshot(screenshots+wxString::Format("/map-%d.png",theme)))return fail(__LINE__);}}
+        mapWindow_->Close();if(mapWindow_->IsShown())return fail(__LINE__);a.from="JA1ABC";a.grid="PM95";a.messageId++;stationMap_.receive(a,a.utcMs);if(!stationMap_.stations.contains("JA1ABC"))return fail(__LINE__);
+        auto* enabled=dynamic_cast<wxCheckBox*>(wxWindow::FindWindowByLabel("ENABLED",mapWindow_));auto* automatic=dynamic_cast<wxToggleButton*>(wxWindow::FindWindowByLabel("AUTO ZOOM",mapWindow_));if(!enabled||!automatic)return fail(__LINE__);
+        wxCommandEvent off(wxEVT_CHECKBOX,enabled->GetId());off.SetInt(0);enabled->GetEventHandler()->ProcessEvent(off);if(stationMap_.enabled)return fail(__LINE__);wxCommandEvent on(wxEVT_CHECKBOX,enabled->GetId());on.SetInt(1);enabled->GetEventHandler()->ProcessEvent(on);if(!stationMap_.enabled)return fail(__LINE__);
+        stationMap_.manual=true;wxCommandEvent autoEvent(wxEVT_TOGGLEBUTTON,automatic->GetId());autoEvent.SetInt(1);automatic->GetEventHandler()->ProcessEvent(autoEvent);if(!stationMap_.autoZoom||stationMap_.manual)return fail(__LINE__);
+        stationMap_=saved;mapWindow_->synchronize();if(bandWidth_!=bandWidth||callsWidth_!=callWidth||receiveShare_!=share||callsWidthLocked_!=locked)return fail(__LINE__);
     }
     return activities_->IsSplit()&&chatCalls_->IsSplit()&&chatText_->IsSplit() && !engine_.status().monitoring && !engine_.status().armed && !station_.dispatch({Operation::Send}).ok;
 }

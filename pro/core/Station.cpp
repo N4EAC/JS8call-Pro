@@ -10,6 +10,7 @@ const Mode& mode(Speed speed) {
     for (const auto& entry : modes) if (entry.speed == speed) return entry;
     throw std::invalid_argument("Unsupported JS8 speed");
 }
+Speed speedOrNormal(int id){for(const auto& entry:modes)if(int(entry.speed)==id)return entry.speed;return Speed::Normal;}
 int minimumFilterWidth(Speed speed){const auto& selected=mode(speed);return selected.bandwidthHz+2*selected.receiveThresholdHz;}
 
 Result OfflineEngine::execute(const Command&) {

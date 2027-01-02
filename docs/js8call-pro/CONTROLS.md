@@ -1,3 +1,7 @@
+# BETA 1.16 speeds and station map
+
+Turbo (40) retains ID 2; Ultra (60), ID 8, adds four-second modem support. Station identity moves into the title bar; SETTINGS/MAP replace its header field. The independent offline station map has themes, collection gates, manual/automatic framing and PNG capture. [Details and limits](BETA-1.16-SPEEDS-AND-MAP.md).
+
 # BETA 1.15 activity telemetry follow-up
 
 Activity tables now match upstream SNR padding/range and millisecond drift display, with flag/age/full-message tooltips. Saved settings and panel widths are retained. [Details](BETA-1.15-ACTIVITY-TELEMETRY.md).

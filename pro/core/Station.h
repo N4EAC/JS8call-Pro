@@ -9,7 +9,7 @@
 namespace js8pro {
 
 // Match upstream Varicode::SubmodeType; these values are deliberately sparse.
-enum class Speed : int { Normal = 0, Fast = 1, Turbo = 2, Slow = 4 };
+enum class Speed : int { Normal = 0, Fast = 1, Turbo = 2, Slow = 4, Ultra = 8 };
 struct Mode {
     Speed speed;
     std::string_view name;
@@ -18,13 +18,15 @@ struct Mode {
     bool heartbeat;
     int receiveThresholdHz=10; // Upstream JS8::Submode receive association threshold.
 };
-inline constexpr std::array<Mode, 4> modes{{
+inline constexpr std::array<Mode, 5> modes{{
     {Speed::Normal, "Normal", 15, 50, true},
     {Speed::Fast, "Fast", 10, 80, true, 16},
-    {Speed::Turbo, "Turbo", 6, 160, false, 32},
+    {Speed::Turbo, "Turbo (40)", 6, 160, false, 32},
     {Speed::Slow, "Slow", 30, 25, true},
+    {Speed::Ultra, "Ultra (60)", 4, 250, false, 50},
 }};
 const Mode& mode(Speed speed);
+Speed speedOrNormal(int id);
 int minimumFilterWidth(Speed speed);
 
 struct BandPreset { std::string_view name; std::int64_t dialHz; };

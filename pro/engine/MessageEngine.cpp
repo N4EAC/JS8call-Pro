@@ -14,7 +14,7 @@ std::optional<Activity> MessageEngine::accept(const JS8::Event::Decoded& decoded
     const auto unpacked = unpackFrame(decoded);
     if (unpacked.frameType == 255) return {};
     const int offset = static_cast<int>(std::lround(decoded.frequency));
-    const int tolerance = decoded.mode == 2 ? 32 : (decoded.mode == 1 ? 16 : 10);
+    const int tolerance = decoded.mode == 8 ? 50 : decoded.mode == 2 ? 32 : (decoded.mode == 1 ? 16 : 10);
     std::erase_if(seen_, [&](const auto& entry) { return entry.utcMs + 120000 < utcMs; });
     for (const auto& seen : seen_)
         if (seen.utcMs == utcMs && seen.mode == decoded.mode && seen.bits == decoded.type

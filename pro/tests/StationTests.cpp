@@ -48,7 +48,8 @@ int main() {
     require(station.state().settings.grid == "EM73", "Invalid settings changed the current profile");
     require(station.configure({"N0CALL/P", "EM73AB12", {}, {}}).ok, "Extended locator rejected");
     require(!station.dispatch({Operation::SetSpeed, 3}).ok, "Invalid dense speed ID accepted");
-    require(!station.dispatch({Operation::SetSpeed, 8}).ok, "Disabled Ultra mode accepted");
+    require(station.dispatch({Operation::SetSpeed, 8}).ok&&station.state().speed==Speed::Ultra, "Ultra sparse mode ID rejected");
+    require(!station.dispatch({Operation::SetSpeed, 16}).ok, "RX mask mistaken for persisted speed ID");
     require(station.dispatch({Operation::SetSpeed, 4}).ok && station.state().speed == Speed::Slow, "Sparse Slow ID changed");
     require(!mode(Speed::Turbo).heartbeat && mode(Speed::Slow).heartbeat, "Heartbeat mode policy changed");
     station.dispatch({Operation::SetOffset, 1500});

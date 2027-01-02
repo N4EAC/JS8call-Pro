@@ -1719,6 +1719,9 @@ namespace
             // Compute symbol spectra
 
             savg.fill(0.0f);
+            // Ultra has four tail time bins beyond the final complete FFT window.
+            // Synchronization searches these bins; never reuse indeterminate spectra.
+            if constexpr(Mode::NSUBMODE==8)for(auto& row:s)row.fill(0.0f);
 
             for (int j = 0; j < Mode::NHSYM; ++j)
             {
@@ -2413,6 +2416,7 @@ public:
     std::unique_ptr<DecodeMode<ModeB>> fast;
     std::unique_ptr<DecodeMode<ModeC>> turbo;
     std::unique_ptr<DecodeMode<ModeE>> slow;
+    std::unique_ptr<DecodeMode<ModeI>> ultra;
     std::unique_ptr<struct dec_data> data = std::make_unique<struct dec_data>();
     template<class T> std::size_t run(std::unique_ptr<T>& strategy, const DecodeRequest& request, Event::Emitter emit) {
         if (!strategy) strategy = std::make_unique<T>();
@@ -2428,6 +2432,7 @@ void Decoder::decode(const DecodeRequest& request, Event::Emitter emit) {
         case 1: period = 10; mask = 2; break;
         case 2: period = 6; mask = 4; break;
         case 4: period = 30; mask = 8; break;
+        case 8: period = 4; mask = 16; break;
         default: throw std::invalid_argument("Unsupported JS8 mode");
     }
     if (request.samples.size() > static_cast<std::size_t>(period * 12000) ||
@@ -2450,10 +2455,11 @@ void Decoder::decode(const DecodeRequest& request, Event::Emitter emit) {
         case 1: count = impl_->run(impl_->fast, request, standardEmit); break;
         case 2: count = impl_->run(impl_->turbo, request, standardEmit); break;
         case 4: count = impl_->run(impl_->slow, request, standardEmit); break;
+        case 8: count = impl_->run(impl_->ultra, request, standardEmit); break;
     }
     if(request.enhanced){
         if(!impl_->enhanced)impl_->enhanced=std::make_unique<EnhancedDecoder>();
-        const int association=request.mode==2?32:request.mode==1?16:10;
+        const int association=request.mode==8?50:request.mode==2?32:request.mode==1?16:10;
         impl_->enhanced->decode(request,[&](const Event::Variant& event){
             if(const auto* value=std::get_if<Event::Decoded>(&event)){
                 const bool duplicate=std::any_of(decoded.begin(),decoded.end(),[&](const auto& known){return known.data==value->data&&known.type==value->type&&known.mode==value->mode&&std::abs(known.frequency-value->frequency)<=association&&std::abs(known.xdt-value->xdt)<=.5f;});

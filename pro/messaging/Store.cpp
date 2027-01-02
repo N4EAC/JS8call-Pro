@@ -46,7 +46,7 @@ InboxItem decode(std::int64_t id,const std::string& bytes) {
     i.utcMs=p.value("UTC_MS").toLongLong();
     if(!i.utcMs) { auto date=QDateTime::fromString(p.value("UTC").toString(),"yyyy-MM-dd HH:mm:ss");date.setTimeZone(QTimeZone("UTC"));i.utcMs=date.toMSecsSinceEpoch(); }
     i.dialHz=p.value("DIAL").toLongLong();i.offsetHz=p.value("OFFSET").toInt();i.snr=p.value("SNR").toInt();i.driftSeconds=p.value("TDRIFT").toFloat();
-    const auto mode=p.value("SUBMODE").toInt();i.speed=mode==1 ? Speed::Fast : mode==2 ? Speed::Turbo : mode==4 ? Speed::Slow : Speed::Normal;return i;
+    const auto mode=p.value("SUBMODE").toInt();i.speed=speedOrNormal(mode);return i;
 }
 std::string qsoJson(const QsoEntry& e) {
     QJsonObject extra;for(const auto& [name,value]:e.additional)extra[q(name)]=q(value);

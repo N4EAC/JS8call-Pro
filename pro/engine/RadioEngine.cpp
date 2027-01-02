@@ -258,9 +258,9 @@ public:
         Impl& owner;
         InputDsp dsp;
         std::deque<std::int16_t> ring;
-        std::array<std::int64_t,4> cycles{};
-        std::array<std::int64_t,4> lateCycles{};
-        std::array<std::int64_t,4> syncSeconds{};
+        std::array<std::int64_t,modes.size()> cycles{};
+        std::array<std::int64_t,modes.size()> lateCycles{};
+        std::array<std::int64_t,modes.size()> syncSeconds{};
         std::int64_t anchor, total = 0, sinceSpectrum = 0;
         std::int64_t dialHz=0;
         std::uint64_t generation;

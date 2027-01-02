@@ -2929,6 +2929,8 @@ template <typename Mode> class DecodeMode {
         // Compute symbol spectra
 
         savg.fill(0.0f);
+        // Match the standard Ultra path: the final four time bins are unwritten.
+        if constexpr(Mode::NSUBMODE==8)for(auto& row:s)row.fill(0.0f);
 
 #ifdef JS8_CPU_BENCHMARK
         {
@@ -3879,7 +3881,7 @@ template class DecodeMode<ModeI>;
 
 
 // Native, synchronous wrapper: no fork QObject, global audio buffer, encoder,
-// Ultra mode or UI worker is linked. Called by Pro's existing decode thread.
+// UI worker is linked. Called by Pro's existing decode thread.
 namespace JS8 {
 class EnhancedDecoder::Impl {
 public:
@@ -3887,6 +3889,7 @@ public:
     std::unique_ptr<DecodeMode<ModeB>> fast;
     std::unique_ptr<DecodeMode<ModeC>> turbo;
     std::unique_ptr<DecodeMode<ModeE>> slow;
+    std::unique_ptr<DecodeMode<ModeI>> ultra;
     std::unique_ptr<struct dec_data> data=std::make_unique<struct dec_data>();
     template<class T>std::size_t run(std::unique_ptr<T>& strategy,const DecodeRequest& request,Event::Emitter emitEvent){
         if(!strategy)strategy=std::make_unique<T>();
@@ -3896,7 +3899,7 @@ public:
 EnhancedDecoder::EnhancedDecoder():impl_(std::make_unique<Impl>()){}
 EnhancedDecoder::~EnhancedDecoder()=default;
 void EnhancedDecoder::decode(const DecodeRequest& request,Event::Emitter emitEvent){
-    const int period=request.mode==0?15:request.mode==1?10:request.mode==2?6:request.mode==4?30:0;
+    const int period=request.mode==0?15:request.mode==1?10:request.mode==2?6:request.mode==4?30:request.mode==8?4:0;
     if(!period||request.samples.size()>static_cast<std::size_t>(period*12000)||request.minimumHz<0||request.maximumHz>5000||request.minimumHz>=request.maximumHz)throw std::invalid_argument("Invalid enhanced decode window");
 
     std::fill(std::begin(impl_->data->d2),std::end(impl_->data->d2),0);
@@ -3908,6 +3911,7 @@ void EnhancedDecoder::decode(const DecodeRequest& request,Event::Emitter emitEve
       case 1:impl_->run(impl_->fast,request,emitEvent);break;
       case 2:impl_->run(impl_->turbo,request,emitEvent);break;
       case 4:impl_->run(impl_->slow,request,emitEvent);break;
+      case 8:impl_->run(impl_->ultra,request,emitEvent);break;
       default:throw std::invalid_argument("Unsupported enhanced JS8 mode");
     }
 }

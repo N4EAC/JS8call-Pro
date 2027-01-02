@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "core/Station.h"
+#include "core/StationMap.h"
+#include "ui/WorldMap.h"
 #include "core/DynamicStation.h"
 #include "core/Appearance.h"
 #include "core/ActivityView.h"
@@ -229,7 +231,10 @@ private:
     wxTextCtrl* dial_ = nullptr;
     SlotProgress* slotProgress_=nullptr;
     wxStaticText* utc_ = nullptr;
-    wxStaticText* identity_ = nullptr;
+    StationMap stationMap_;
+    WorldMap* mapWindow_=nullptr;
+    std::uint64_t mapRevision_=0;
+    void showMap();
     wxStaticText* bandHeading_ = nullptr;
     wxStaticText* callsHeading_ = nullptr;
     ConsoleButton* unselect_ = nullptr;

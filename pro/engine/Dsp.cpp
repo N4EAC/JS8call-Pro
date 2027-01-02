@@ -96,11 +96,11 @@ SpectrumFrame InputDsp::spectrum(std::span<const std::int16_t> input) {
     return result;
 }
 int symbolSamples(Speed speed) {
-    switch(speed) { case Speed::Normal:return 1920; case Speed::Fast:return 1200; case Speed::Turbo:return 600; case Speed::Slow:return 3840; }
+    switch(speed) { case Speed::Normal:return 1920; case Speed::Fast:return 1200; case Speed::Turbo:return 600; case Speed::Slow:return 3840; case Speed::Ultra:return 384; }
     throw std::invalid_argument("Invalid speed");
 }
 int startDelayMs(Speed speed) {
-    switch(speed) { case Speed::Normal:case Speed::Slow:return 500; case Speed::Fast:return 200; case Speed::Turbo:return 100; }
+    switch(speed) { case Speed::Normal:case Speed::Slow:return 500; case Speed::Fast:return 200; case Speed::Turbo:case Speed::Ultra:return 100; }
     throw std::invalid_argument("Invalid speed");
 }
 int framesNeeded(Speed speed){return 79*symbolSamples(speed)+6000+startDelayMs(speed)*12;}

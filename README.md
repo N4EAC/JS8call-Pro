@@ -4,9 +4,13 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.15)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.16)
 
 ## Current update
+
+BETA 1.16 adds Ultra (60), ID 8, and labels the existing Turbo/ID 2 as Turbo (40), matching Android 1.5. Independent offline frame/tone and PCM checks cover both directions. Station identity moves to the title bar; SETTINGS/MAP replace its field and TX uses a blinking block cursor. The independent offline station map has contact links, heartbeat/CQ markers, callsign tags, collection controls, four themes, manual pan/zoom, four-second automatic focus and PNG screenshots. Optional visible street tiles add roads/local names; GRID and TIME ZONES add Maidenhead locators and standard UTC-offset regions. [Details and limits](docs/js8call-pro/BETA-1.16-SPEEDS-AND-MAP.md).
+
+![Station map with synthetic test stations](docs/images/beta1-map-cyan.png)
 
 BETA 1.15 matches upstream activity-table SNR formatting and millisecond time-drift display. ACK/CQ flag tooltips explain station state, age tooltips show UTC timestamps, and Band Activity message tooltips expose clipped text. Raw telemetry, existing settings and panel widths remain unchanged. [Comparison and checks](docs/js8call-pro/BETA-1.15-ACTIVITY-TELEMETRY.md).
 
@@ -29,7 +33,7 @@ The previous gated weather replies, Help references, themes, profiles and update
 - Band Activity on the left, live receive/transmit conversation in the center, Call Activity on the right; saved panel widths and split positions.
 - Light/dark/gray themes, scalable console text and selectable monospaced fonts; Monaco is the default where installed, with a platform fallback.
 - Compact waterfall, analog level meter with clip indicator, paired RX/TX gain knobs and cycle progress display.
-- Upstream message encoding, four JS8 speeds, live decoded activity, directed commands, heartbeat/ACK scheduling, AUTO reply gates, relay/store-and-forward, inbox, saved messages and logging.
+- Upstream message encoding, five JS8 speeds, live decoded activity, directed commands, heartbeat/ACK scheduling, AUTO reply gates, relay/store-and-forward, inbox, saved messages and logging.
 - Hamlib CAT/PTT, Commander/HRD drivers and TCI CAT/network audio. Original Windows OmniRig sources are included; Windows operation is unverified.
 - Band hopping, import of original settings/history, local API lifecycle events and approved GhostNet presets (GN US 40m/20m/80m).
 - Optional enhanced receive search adapted from JS8Call-improved. The standard encoder remains unchanged. Offline corpus results do not establish an on-air sensitivity gain.

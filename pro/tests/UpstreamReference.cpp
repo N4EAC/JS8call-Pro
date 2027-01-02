@@ -26,6 +26,7 @@ int main(int argc, char** argv) {
         case 1: dec_data.params.nsubmodes = 2; dec_data.params.kszB = count; break;
         case 2: dec_data.params.nsubmodes = 4; dec_data.params.kszC = count; break;
         case 4: dec_data.params.nsubmodes = 8; dec_data.params.kszE = count; break;
+        case 8: dec_data.params.nsubmodes = 16; dec_data.params.kszI = count; break;
         default: return 2;
     }
     JS8::Decoder decoder;

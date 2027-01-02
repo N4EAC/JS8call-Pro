@@ -1,0 +1,40 @@
+# BETA 1.16 — Android speed compatibility and station map
+
+## Speed mapping and interoperability
+
+The Android 1.5 release uses `Js8Speed.kt`: 40 is persisted submode 2, the existing six-second Turbo/C waveform, not a separate sixth mode. Pro labels it **Turbo (40)** and retains saved ID 2. 60 is **Ultra (60)**, persisted ID 8, four-second slots, 384 samples/symbol at 12 kHz, 31.25 Hz tone spacing and 250 Hz occupied bandwidth. RX association threshold is 50 Hz, so minimum receive-filter width is 350 Hz. Existing IDs 0/1/2/4 and defaults remain unchanged.
+
+Sources: [Android speed definitions](https://github.com/JS8Call-improved/Android-port/blob/1.5-RELEASE/android/app/src/main/java/com/js8call/example/util/Js8Speed.kt), [release](https://github.com/JS8Call-improved/Android-port/releases/tag/1.5-RELEASE), [exact core gitlink](https://github.com/JS8Call-improved/JS8Core/tree/f609849cbd3ae27e2e9b1223a6668e458556baa6). The core enum I has ordinal 4, distinct from persisted ID 8 and RX mask 16. Pro preserves the original high-speed heartbeat gate: Turbo and Ultra do not schedule heartbeats. This is a deliberate difference from Android's UI policy, not a waveform difference.
+
+The existing standard and enhanced I decoders are enabled through Pro's wrappers. Debug testing exposed four unwritten Ultra spectrogram tail bins (497 allocated time bins, 493 complete FFT windows); both Ultra paths clear their spectra before filling them, removing reuse-dependent CQ decoding failures. Existing A/B/C/E numerical paths are unchanged. Symbol timing, modulation, decode scheduling, stream association, filters, API selection, menus, activity, inbox/session history and original-settings import recognize ID 8. Scheduler arrays follow the five-mode table rather than a fixed four entries. Simultaneous decoding remains enabled by default and includes Ultra. TCI/audio transport implementations are unchanged. No changes to other programs are required.
+
+Sixteen independent Android encoder fixtures cover CQ, SNR queries, buffered messages with repeated spaces, relay and portable callsigns for IDs 2/8. Pro matches packed frames, flags and all 79 tones. Standard/enhanced Pro decode Android-core-generated PCM. Independently compiled pinned JS8Core also decodes synthetic Pro PCM in both speeds. The extended original-encoder oracle includes Ultra. These are offline interoperability results, not RF acceptance. Fixture provenance and regeneration are in `pro/tests/android-speed-fixtures/README.md`.
+
+## Header and TX cursor
+
+The Station field is removed. The title is the existing app title/version/build followed by callsign/grid and the named configuration, when present. SETTINGS and MAP buttons occupy its former position. Preferred panel widths, window geometry, meter/knob dimensions and the original settings values are retained. The macOS TX editor uses a full character-width blinking block, preserving the native text control's responder class, input handling and blink scheduling. Only the TX control opts into the block drawing; RX/settings editors retain normal caret behavior.
+
+## Station map
+
+MAP opens a separate resizable window with bundled 1:50-million country/coastline outlines. The base map, Maidenhead grid and timezone layers work offline; optional street detail uses visible online tiles. Own position is the center of the configured Maidenhead grid. Known station grids map to their cell centers; missing grids are counted as awaiting grid and never guessed from a callsign. Coordinates are approximate grid positions.
+
+- ENABLED pauses/resumes collection. Enabled collection continues while the map window is closed. Data is kept in memory for the current session, bounded to 1000 stations; CLEAR empties it. It does not erase chat/activity/logbook history.
+- Contact stations use yellow triangles and links to the local grid. Direct incoming traffic to the exact/base callsign and begun outgoing directed transmissions establish contact; queued or cancelled messages do not. Broadcast heartbeat/CQ alone does not establish a contact link. Contact status remains until CLEAR, including when a contacted station subsequently broadcasts.
+- Uncontacted heartbeat stations use small pixel hearts; CQ stations use small cyan figures. Other located decoded stations use triangles. Each marker has a callsign tag. Contact markers take priority over later broadcast-role markers.
+- RED/CYAN/GRAY/GREEN change the map linework, with light labels and distinguishable role colors on a dark background. Geography is drawn from a cached background bitmap; hidden windows do not repaint.
+- Wheel zoom and drag pan enter a fixed manual view. Incoming decodes do not change it. AUTO ZOOM exits manual mode and enables a four-second focus on each newly completed located decode, then returns to a view containing all known positions. Disabling AUTO ZOOM retains automatic overview framing unless the user manually zooms/pans. RESET VIEW returns to the overview. Dateline-aware fitting and aspect-ratio tests cover wide and tall windows.
+- SCREENSHOT saves the rendered map window to a user-selected PNG, with overwrite confirmation. Natural Earth geography is public domain; attribution/source links ship with the map.
+
+## Roads, local names and layers
+
+STREETS enables OpenStreetMap raster detail at closer zooms, including roads and local place names. Wheel zoom reaches street level (up to tile zoom 19). Tiles are reprojected onto the map and tinted for the selected theme while preserving provider labels. Only the visible viewport is requested; hidden windows do not start tile requests. The worker fetches one tile at a time with a bounded visible list, size/dimension checks, timeouts and backoff. A 64 MiB HTTP disk cache honors provider caching metadata; memory images are bounded. Attribution is visible, and TILE SOURCE permits an alternate HTTPS PNG provider. There is no bulk download or prefetch feature. No public tile endpoint is contacted by offline tests.
+
+GRID overlays adaptive amateur-radio Maidenhead fields/squares/subsquares (2/4/6/8 characters), with the center locator retained at close zoom. TIME ZONES overlays bundled Natural Earth geographic standard UTC-offset regions, including fractional offsets. The on-screen legend explicitly says these are standard offsets and DST varies; this is not a live civil-time/DST lookup. Layer choices are saved independently of main panel widths. New profiles start with street detail enabled and GRID/TIME ZONES off, allowing each layer to be selected. Street detail needs internet or an already cached view; missing tiles retain the offline outlines.
+
+Additional offline tests cover locator/coordinate agreement, wrapping tile indices/Mercator placement, street zoom limits, valid PNG dimensions, application identification headers, local HTTP caching and malformed-data rejection. Native rendering checks use synthetic TEST ROAD/TEST TOWN tiles, verify that road imagery changes the rendered output, capture grid/timezone overlays and all four themes, and disable public tile access. High-DPI map backgrounds preserve vector/label sharpness.
+
+## Validation and limits
+
+New contracts cover Android parameters/frames/PCM, sparse-mode persistence/import and map eligibility, role/contact gates, missing locations, four-second expiry, duplicate suppression, manual locking, disabled collection, invalid/replay rejection and dateline/aspect fitting. Native checks exercise actual mode controls, map wheel/manual/auto behavior, hidden-window collection, enabled/auto toggles, screenshots of all four themes, the compact header and TX caret installation. LIGHT/DARK/GRAY app themes and saved preferred widths remain covered.
+
+Complete Release/Debug/ASan/UBSan results and extracted-bundle checks accompany the release. macOS arm64, minimum macOS 27.3, ad-hoc signed and not notarized. No physical radio, audio device or transmission was used; CW ID stays off. Other-platform runtime and actual RF acceptance remain unverified.
