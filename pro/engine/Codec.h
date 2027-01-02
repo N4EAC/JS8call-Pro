@@ -21,7 +21,7 @@ struct FrameText {
     bool commandBuffered = false;
 };
 std::vector<WireFrame> encodeMessage(const StationSettings&, std::string_view text, Speed,
-                                   std::string_view selected = {},bool forceIdentify=true,bool forceData=false);
+                                   std::string_view selected = {},bool forceIdentify=true,bool forceData=false,std::string* recipient=nullptr);
 FrameText unpackFrame(const JS8::Event::Decoded&);
 std::string receiveFrameLogText(const JS8::Event::Decoded&);
 bool validCallsign(std::string_view);

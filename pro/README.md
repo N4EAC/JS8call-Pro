@@ -149,3 +149,5 @@ BETA 1.15 matches upstream activity SNR formatting and millisecond drift precisi
 BETA 1.16 labels existing Turbo as Turbo (40), enables Ultra (60), preserves sparse IDs/settings, and adds the independent offline station map. Station identity moves to the title bar with SETTINGS/MAP buttons and a blinking TX block cursor. See docs/js8call-pro/BETA-1.16-SPEEDS-AND-MAP.md for map controls, interoperability evidence and limits.
 
 The station map includes optional visible street tiles for roads/local names, an adaptive Maidenhead GRID layer and offline standard UTC-offset regions. Street detail requires internet or cached tiles; the timezone legend distinguishes standard offsets from DST.
+
+BETA 1.17 fixes false map contacts from text mentions, missing recipient metadata, unbounded outgoing map history, operator-change/late-decode state and corrupt street-tile retries. Wire encoding, saved preferences and panel widths remain unchanged.

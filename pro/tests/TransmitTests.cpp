@@ -114,7 +114,7 @@ int main() {
         std::string text;until([&]{for(const auto& e:engine.poll())if(const auto* p=std::get_if<PreparedMessageEvent>(&e))text=p->text;return !text.empty();},"AUTO-off message did not reach the draft event");
         {std::lock_guard lock(trace->mutex);require(!trace->ptt&&engine.status().framesRemaining==0,"Preparing a draft keyed the radio");}
         cfg.station.draft=text;engine.configure(cfg);require(engine.execute({Operation::EnableTransmitter,1}).ok&&engine.execute({Operation::Send,0,text}).ok,"Manual send of a prepared message failed");
-        until([&]{return engine.status().framesRemaining==0;},"Prepared message did not complete after explicit Send");const auto events=engine.poll();checkLifecycle(events,true);bool sent=false;for(const auto& e:events)if(const auto* tx=std::get_if<TransmitEvent>(&e))sent|=tx->state=="Sent";require(sent,"Prepared message had no completion event");engine.stop();
+        until([&]{return engine.status().framesRemaining==0;},"Prepared message did not complete after explicit Send");const auto events=engine.poll();checkLifecycle(events,true);bool sent=false,recipient=false;for(const auto& e:events)if(const auto* tx=std::get_if<TransmitEvent>(&e)){sent|=tx->state=="Sent";if(tx->state=="Transmitting"){require(tx->recipient=="W9XYZ","Started frame lost its encoder-supplied recipient");recipient=true;}if(tx->state=="Sent")require(tx->recipient=="W9XYZ","Completion lost the encoded recipient");}require(sent&&recipient,"Prepared message had no completion/recipient event");engine.stop();
     }
     {
         auto trace=std::make_shared<Trace>();RadioEngine engine([trace]{return std::make_unique<TestRig>(trace);},[trace](const auto&){return std::make_unique<TestAudio>(trace);});

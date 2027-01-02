@@ -17,11 +17,14 @@ QString q(std::string_view s) { return QString::fromUtf8(s.data(), static_cast<i
 std::string utf8(const QString& s) { return s.toUtf8().toStdString(); }
 }
 std::vector<WireFrame> encodeMessage(const StationSettings& station, std::string_view text,
-                                    Speed speed, std::string_view selected,bool forceIdentify,bool forceData) {
+                                    Speed speed, std::string_view selected,bool forceIdentify,bool forceData,std::string* recipient) {
     std::lock_guard lock(codecMutex);
+    if(recipient)recipient->clear();
     if (!Varicode::isValidCallsign(q(station.callsign), nullptr)) throw std::invalid_argument("Invalid station callsign");
+    Varicode::MessageInfo info;
     const auto frames = Varicode::buildMessageFrames(q(station.callsign), q(station.grid).left(4),
-        q(selected), q(text).toUpper(), forceIdentify, forceData, static_cast<int>(speed));
+        q(selected), q(text).toUpper(), forceIdentify, forceData, static_cast<int>(speed),&info);
+    if(recipient)*recipient=utf8(info.dirTo);
     std::vector<WireFrame> result;
     for (const auto& frame : frames) {
         WireFrame wire{frame.first.toLatin1().toStdString(), frame.second, {}};

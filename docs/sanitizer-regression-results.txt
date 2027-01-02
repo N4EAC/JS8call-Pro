@@ -1,119 +1,125 @@
 Test project $WORKSPACE/pro/build-sanitize
-      Start 50: enhanced-decoder-contract
-      Start 44: audio-ptt-sequencing
- 1/57 Test #44: audio-ptt-sequencing ............................   Passed   84.68 sec
-      Start 43: tci-network-audio-contract
- 2/57 Test #43: tci-network-audio-contract ......................   Passed   66.66 sec
-      Start 57: recorded-modem-parity
- 3/57 Test #50: enhanced-decoder-contract .......................   Passed  193.72 sec
-      Start 47: realtime-recorded-audio
- 4/57 Test #57: recorded-modem-parity ...........................   Passed   57.49 sec
-      Start 48: audio-message-theme-contract
- 5/57 Test #47: realtime-recorded-audio .........................   Passed   16.77 sec
-      Start 21: aether-compatible-playback-emulator
- 6/57 Test #48: audio-message-theme-contract ....................   Passed   14.93 sec
-      Start  5: android-speeds-and-map-pcm
- 7/57 Test #21: aether-compatible-playback-emulator .............   Passed   14.87 sec
-      Start 56: upstream-encoder-parity
- 8/57 Test  #5: android-speeds-and-map-pcm ......................   Passed    8.23 sec
-      Start 30: upstream-reporting-contract
- 9/57 Test #56: upstream-encoder-parity .........................   Passed    7.10 sec
-      Start 20: live-tx-tune-gain
-10/57 Test #30: upstream-reporting-contract .....................   Passed    6.12 sec
-      Start 51: improved-dictionary-length-contract
-11/57 Test #20: live-tx-tune-gain ...............................   Passed    8.01 sec
-      Start 45: rig-cat-ptt-contract
-12/57 Test #51: improved-dictionary-length-contract .............   Passed    5.89 sec
-      Start 42: upstream-commander-contract
-13/57 Test #45: rig-cat-ptt-contract ............................   Passed    3.97 sec
-      Start 25: repeated-fault-and-connection-recovery
-14/57 Test #42: upstream-commander-contract .....................   Passed    4.12 sec
-      Start 24: messaging-soak-contract
-15/57 Test #25: repeated-fault-and-connection-recovery ..........   Passed    3.66 sec
-      Start 29: upstream-api-contract
-16/57 Test #29: upstream-api-contract ...........................   Passed    1.92 sec
-      Start 53: upstream-receive-log-directed-format
-17/57 Test #24: messaging-soak-contract .........................   Passed    2.97 sec
-      Start 18: automatic-weather-wire
-18/57 Test #53: upstream-receive-log-directed-format ............   Passed    1.36 sec
-      Start 35: upstream-relay-stored-query
-19/57 Test #18: automatic-weather-wire ..........................   Passed    1.22 sec
-      Start 28: upstream-import-and-band-hopping
-20/57 Test #35: upstream-relay-stored-query .....................   Passed    0.98 sec
-      Start  9: upstream-call-metadata-history
-21/57 Test  #9: upstream-call-metadata-history ..................   Passed    0.91 sec
-      Start 26: receive-channel-address-live-text
-22/57 Test #28: upstream-import-and-band-hopping ................   Passed    1.08 sec
-      Start 32: upstream-dynamic-settings
-23/57 Test #26: receive-channel-address-live-text ...............   Passed    0.88 sec
-      Start  1: map-street-grid-timezone-geometry
-24/57 Test #32: upstream-dynamic-settings .......................   Passed    0.90 sec
-      Start 41: upstream-inbox-parity
-25/57 Test  #1: map-street-grid-timezone-geometry ...............   Passed    0.87 sec
-      Start  7: upstream-waterfall-wheel
-26/57 Test #41: upstream-inbox-parity ...........................   Passed    0.87 sec
-      Start  2: map-street-grid-timezone-http
-27/57 Test  #2: map-street-grid-timezone-http ...................   Passed    0.08 sec
-      Start 12: upstream-activity-aging
-28/57 Test  #7: upstream-waterfall-wheel ........................   Passed    0.91 sec
-      Start  3: android-speeds-and-map-modes
-29/57 Test  #3: android-speeds-and-map-modes ....................   Passed    0.09 sec
-      Start  4: android-speeds-and-map-wire
-30/57 Test #12: upstream-activity-aging .........................   Passed    0.90 sec
-      Start 52: upstream-receive-log-frame-format
-31/57 Test  #4: android-speeds-and-map-wire .....................   Passed    0.11 sec
-      Start 55: improved-dictionary-wire-contract
-32/57 Test #52: upstream-receive-log-frame-format ...............   Passed    0.20 sec
-      Start 31: messaging-workflows
-33/57 Test #55: improved-dictionary-wire-contract ...............   Passed    0.21 sec
-      Start 19: offline-online-features
-34/57 Test #19: offline-online-features .........................   Passed    0.66 sec
-      Start 54: upstream-receive-log-gates-recovery
-35/57 Test #54: upstream-receive-log-gates-recovery .............   Passed    0.15 sec
-      Start 10: upstream-call-metadata-revisions
-36/57 Test #10: upstream-call-metadata-revisions ................   Passed    0.08 sec
-      Start 36: upstream-relay-command-aliases
-37/57 Test #36: upstream-relay-command-aliases ..................   Passed    0.07 sec
-      Start 33: upstream-cq-macros
-38/57 Test #33: upstream-cq-macros ..............................   Passed    0.07 sec
-      Start 17: automatic-weather-gates
-39/57 Test #17: automatic-weather-gates .........................   Passed    0.11 sec
-      Start 27: controls-settings-shortcuts-audio-permissions
-40/57 Test #31: messaging-workflows .............................   Passed    1.46 sec
-      Start 37: upstream-query-callsign-identity
-41/57 Test #37: upstream-query-callsign-identity ................   Passed    0.07 sec
-      Start  6: android-speeds-and-map-map
-42/57 Test  #6: android-speeds-and-map-map ......................   Passed    0.08 sec
-      Start 39: upstream-heartbeat-open-buffer
-43/57 Test #39: upstream-heartbeat-open-buffer ..................   Passed    0.08 sec
-      Start  8: upstream-waterfall-filter
-44/57 Test  #8: upstream-waterfall-filter .......................   Passed    0.09 sec
-      Start 40: upstream-tx-queue-order
-45/57 Test #40: upstream-tx-queue-order .........................   Passed    0.08 sec
-      Start 34: upstream-transmitted-log
-46/57 Test #34: upstream-transmitted-log ........................   Passed    0.08 sec
-      Start 38: upstream-inbox-selection
-47/57 Test #38: upstream-inbox-selection ........................   Passed    0.07 sec
-      Start 23: tci-tx-burst-pcm-continuity
-48/57 Test #23: tci-tx-burst-pcm-continuity .....................   Passed    0.07 sec
-      Start 11: upstream-call-metadata-manual
-49/57 Test #11: upstream-call-metadata-manual ...................   Passed    0.07 sec
-      Start 16: automatic-weather-query
-50/57 Test #16: automatic-weather-query .........................   Passed    0.07 sec
-      Start 15: upstream-activity-telemetry
-51/57 Test #27: controls-settings-shortcuts-audio-permissions ...   Passed    1.11 sec
-      Start 14: upstream-activity-sorting
-52/57 Test #15: upstream-activity-telemetry .....................   Passed    0.07 sec
-      Start 13: upstream-activity-inbox
-53/57 Test #14: upstream-activity-sorting .......................   Passed    0.07 sec
-      Start 46: station-contract
-54/57 Test #13: upstream-activity-inbox .........................   Passed    0.07 sec
-      Start 22: tci-write-priority-cancellation
-55/57 Test #46: station-contract ................................   Passed    0.02 sec
-      Start 49: decoder-finite-confidence-contract
-56/57 Test #22: tci-write-priority-cancellation .................   Passed    0.01 sec
-57/57 Test #49: decoder-finite-confidence-contract ..............   Passed    0.01 sec
+      Start 53: enhanced-decoder-contract
+      Start 47: audio-ptt-sequencing
+ 1/60 Test #47: audio-ptt-sequencing ............................   Passed   82.65 sec
+      Start 46: tci-network-audio-contract
+ 2/60 Test #46: tci-network-audio-contract ......................   Passed   67.62 sec
+      Start 60: recorded-modem-parity
+ 3/60 Test #53: enhanced-decoder-contract .......................   Passed  192.57 sec
+      Start 50: realtime-recorded-audio
+ 4/60 Test #60: recorded-modem-parity ...........................   Passed   57.54 sec
+      Start 51: audio-message-theme-contract
+ 5/60 Test #50: realtime-recorded-audio .........................   Passed   16.80 sec
+      Start 24: aether-compatible-playback-emulator
+ 6/60 Test #51: audio-message-theme-contract ....................   Passed   14.88 sec
+      Start  8: android-speeds-and-map-pcm
+ 7/60 Test #24: aether-compatible-playback-emulator .............   Passed   14.90 sec
+      Start 59: upstream-encoder-parity
+ 8/60 Test #59: upstream-encoder-parity .........................   Passed    7.10 sec
+      Start 33: upstream-reporting-contract
+ 9/60 Test  #8: android-speeds-and-map-pcm ......................   Passed    8.76 sec
+      Start 23: live-tx-tune-gain
+10/60 Test #33: upstream-reporting-contract .....................   Passed    6.27 sec
+      Start 54: improved-dictionary-length-contract
+11/60 Test #23: live-tx-tune-gain ...............................   Passed    7.00 sec
+      Start 48: rig-cat-ptt-contract
+12/60 Test #48: rig-cat-ptt-contract ............................   Passed    4.86 sec
+      Start 45: upstream-commander-contract
+13/60 Test #54: improved-dictionary-length-contract .............   Passed    5.93 sec
+      Start 28: repeated-fault-and-connection-recovery
+14/60 Test #28: repeated-fault-and-connection-recovery ..........   Passed    3.63 sec
+      Start 27: messaging-soak-contract
+15/60 Test #45: upstream-commander-contract .....................   Passed    4.11 sec
+      Start 32: upstream-api-contract
+16/60 Test #32: upstream-api-contract ...........................   Passed    1.86 sec
+      Start 56: upstream-receive-log-directed-format
+17/60 Test #27: messaging-soak-contract .........................   Passed    2.99 sec
+      Start 21: automatic-weather-wire
+18/60 Test #56: upstream-receive-log-directed-format ............   Passed    1.36 sec
+      Start 31: upstream-import-and-band-hopping
+19/60 Test #21: automatic-weather-wire ..........................   Passed    1.54 sec
+      Start 38: upstream-relay-stored-query
+20/60 Test #31: upstream-import-and-band-hopping ................   Passed    1.11 sec
+      Start 12: upstream-call-metadata-history
+21/60 Test #38: upstream-relay-stored-query .....................   Passed    1.06 sec
+      Start 29: receive-channel-address-live-text
+22/60 Test #12: upstream-call-metadata-history ..................   Passed    1.50 sec
+      Start 35: upstream-dynamic-settings
+23/60 Test #29: receive-channel-address-live-text ...............   Passed    0.90 sec
+      Start 10: upstream-waterfall-wheel
+24/60 Test #35: upstream-dynamic-settings .......................   Passed    0.95 sec
+      Start 44: upstream-inbox-parity
+25/60 Test #44: upstream-inbox-parity ...........................   Passed    0.99 sec
+      Start  4: map-street-grid-timezone-geometry
+26/60 Test #10: upstream-waterfall-wheel ........................   Passed    1.49 sec
+      Start 15: upstream-activity-aging
+27/60 Test #15: upstream-activity-aging .........................   Passed    0.99 sec
+      Start  5: map-street-grid-timezone-http
+28/60 Test  #4: map-street-grid-timezone-geometry ...............   Passed    1.44 sec
+      Start  6: android-speeds-and-map-modes
+29/60 Test  #5: map-street-grid-timezone-http ...................   Passed    0.46 sec
+      Start  7: android-speeds-and-map-wire
+30/60 Test  #6: android-speeds-and-map-modes ....................   Passed    0.11 sec
+      Start 34: messaging-workflows
+31/60 Test  #7: android-speeds-and-map-wire .....................   Passed    0.12 sec
+      Start 55: upstream-receive-log-frame-format
+32/60 Test #55: upstream-receive-log-frame-format ...............   Passed    0.21 sec
+      Start 58: improved-dictionary-wire-contract
+33/60 Test #58: improved-dictionary-wire-contract ...............   Passed    0.21 sec
+      Start 22: offline-online-features
+34/60 Test #22: offline-online-features .........................   Passed    0.63 sec
+      Start 57: upstream-receive-log-gates-recovery
+35/60 Test #57: upstream-receive-log-gates-recovery .............   Passed    0.25 sec
+      Start 39: upstream-relay-command-aliases
+36/60 Test #39: upstream-relay-command-aliases ..................   Passed    0.08 sec
+      Start 13: upstream-call-metadata-revisions
+37/60 Test #13: upstream-call-metadata-revisions ................   Passed    0.08 sec
+      Start 36: upstream-cq-macros
+38/60 Test #34: messaging-workflows .............................   Passed    1.55 sec
+      Start 30: controls-settings-shortcuts-audio-permissions
+39/60 Test #36: upstream-cq-macros ..............................   Passed    0.08 sec
+      Start 20: automatic-weather-gates
+40/60 Test #20: automatic-weather-gates .........................   Passed    0.12 sec
+      Start 40: upstream-query-callsign-identity
+41/60 Test #40: upstream-query-callsign-identity ................   Passed    0.08 sec
+      Start  9: android-speeds-and-map-map
+42/60 Test  #9: android-speeds-and-map-map ......................   Passed    0.10 sec
+      Start 42: upstream-heartbeat-open-buffer
+43/60 Test #42: upstream-heartbeat-open-buffer ..................   Passed    0.09 sec
+      Start 11: upstream-waterfall-filter
+44/60 Test #11: upstream-waterfall-filter .......................   Passed    0.11 sec
+      Start 43: upstream-tx-queue-order
+45/60 Test #43: upstream-tx-queue-order .........................   Passed    0.08 sec
+      Start 37: upstream-transmitted-log
+46/60 Test #37: upstream-transmitted-log ........................   Passed    0.08 sec
+      Start 41: upstream-inbox-selection
+47/60 Test #41: upstream-inbox-selection ........................   Passed    0.08 sec
+      Start 26: tci-tx-burst-pcm-continuity
+48/60 Test #26: tci-tx-burst-pcm-continuity .....................   Passed    0.07 sec
+      Start 14: upstream-call-metadata-manual
+49/60 Test #14: upstream-call-metadata-manual ...................   Passed    0.08 sec
+      Start 19: automatic-weather-query
+50/60 Test #19: automatic-weather-query .........................   Passed    0.08 sec
+      Start 18: upstream-activity-telemetry
+51/60 Test #18: upstream-activity-telemetry .....................   Passed    0.08 sec
+      Start 17: upstream-activity-sorting
+52/60 Test #17: upstream-activity-sorting .......................   Passed    0.08 sec
+      Start 16: upstream-activity-inbox
+53/60 Test #16: upstream-activity-inbox .........................   Passed    0.08 sec
+      Start 49: station-contract
+54/60 Test #49: station-contract ................................   Passed    0.02 sec
+      Start 25: tci-write-priority-cancellation
+55/60 Test #25: tci-write-priority-cancellation .................   Passed    0.01 sec
+      Start 52: decoder-finite-confidence-contract
+56/60 Test #52: decoder-finite-confidence-contract ..............   Passed    0.01 sec
+      Start  1: map-defect-recipient
+57/60 Test #30: controls-settings-shortcuts-audio-permissions ...   Passed    1.61 sec
+      Start  2: map-defect-capacity-identity
+58/60 Test  #2: map-defect-capacity-identity ....................   Passed    1.11 sec
+      Start  3: map-defect-ordering
+59/60 Test  #1: map-defect-recipient ............................   Passed    1.50 sec
+60/60 Test  #3: map-defect-ordering .............................   Passed    0.07 sec
 
-100% tests passed out of 57
+100% tests passed out of 60
 
-Total Test time (real) = 258.72 sec
+Total Test time (real) = 261.08 sec

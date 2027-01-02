@@ -4,9 +4,11 @@ A standalone wxWidgets desktop client derived from [JS8Call](https://github.com/
 
 ![JS8call Pro BETA 1](docs/images/beta1-interface.png)
 
-**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.16)
+**Version:** 0.21.5 · **Release:** [BETA 1](https://github.com/N4EAC/JS8call-Pro/releases/tag/v0.21.5-beta.1.17)
 
 ## Current update
+
+BETA 1.17 fixes false map contacts from text mentions by carrying the encoder’s actual recipient into started-frame telemetry. Outgoing history is bounded, operator changes clear stale links, older/partial decodes preserve correct state, and corrupt map rasters are discarded with backoff. Existing settings, panel widths and wire output remain. [Review and regression evidence](docs/js8call-pro/BETA-1.17-MAP-DEFECTS.md).
 
 BETA 1.16 adds Ultra (60), ID 8, and labels the existing Turbo/ID 2 as Turbo (40), matching Android 1.5. Independent offline frame/tone and PCM checks cover both directions. Station identity moves to the title bar; SETTINGS/MAP replace its field and TX uses a blinking block cursor. The independent offline station map has contact links, heartbeat/CQ markers, callsign tags, collection controls, four themes, manual pan/zoom, four-second automatic focus and PNG screenshots. Optional visible street tiles add roads/local names; GRID and TIME ZONES add Maidenhead locators and standard UTC-offset regions. [Details and limits](docs/js8call-pro/BETA-1.16-SPEEDS-AND-MAP.md).
 

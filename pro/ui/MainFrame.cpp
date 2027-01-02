@@ -1408,7 +1408,7 @@ void MainFrame::receiveTransmit(const TransmitEvent& tx) {
     else if(tx.id==automaticTxId_&&(tx.state=="Sent"||tx.state=="Halted"||tx.state=="Failed"||tx.state=="Cancelled")){automaticTxId_=0;automaticTxOffset_.reset();showTransmitOffset();}
     if(!tx.displayText.empty())preferences_.previousMessage=wireText(tx.displayText);
     api_.transmit(tx);
-    if(tx.state=="Transmitting"&&!tx.displayText.empty()){const auto payload=wireText(tx.sourceText.empty()?tx.text:tx.sourceText);const auto calls=parseCallsigns(payload);for(const auto& call:calls)if(baseCall(call)!=baseCall(station_.state().settings.callsign)){stationMap_.contacted(call,tx.utcMs);break;}}
+    stationMap_.transmitted(tx);
     // Upstream processTxQueue exposes the outgoing payload in its composer.
     // ChangeValue avoids treating the already queued automatic message as a typeahead edit.
     if(tx.state=="Queued"&&tx.automatic&&station_.state().draft.empty()) {
@@ -1737,9 +1737,9 @@ bool MainFrame::smokeCheck() {
     delete queryMenu;if(!query||composer_->GetValue()!="K1ABC SNR?"||engine_.status().framesRemaining)return fail(__LINE__);
     draft("UNSENT TEXT");compose("INFO TEST");if(composer_->GetValue()!="UNSENT TEXT INFO TEST")return fail(__LINE__);
     selectedCall_="@ALLCALL";if(!selectedQso().call.empty())return fail(__LINE__);queryMenu=directedMenu();for(auto* item:queryMenu->GetMenuItems())if(item->GetItemLabelText().StartsWith("SNR? -")&&item->IsEnabled())return fail(__LINE__);delete queryMenu;
-    draft({});receiveTransmit({900,"N0CALL: HEARTBEAT EM73","Queued",wxGetUTCTimeMillis().GetValue(),750,0,1,Speed::Slow,true,{},{},{}});
+    draft({});receiveTransmit({900,"N0CALL: HEARTBEAT EM73","Queued",wxGetUTCTimeMillis().GetValue(),750,0,1,Speed::Slow,true,{},{},{},{}});
     if(apiState().station.offsetHz!=750||waterfall_->selectedOffset()!=750||offset_->GetValue()!=750||station_.state().offsetHz!=1725||composer_->GetValue()!="N0CALL: HEARTBEAT EM73"||receive_->GetValue().Contains("HEARTBEAT EM73"))return fail(__LINE__);
-    draft("OPERATOR DRAFT");receiveTransmit({901,"K1ABC SNR -12","Queued",wxGetUTCTimeMillis().GetValue(),1500,0,1,Speed::Slow,true,{},{},{}});if(composer_->GetValue()!="OPERATOR DRAFT")return fail(__LINE__);
+    draft("OPERATOR DRAFT");receiveTransmit({901,"K1ABC SNR -12","Queued",wxGetUTCTimeMillis().GetValue(),1500,0,1,Speed::Slow,true,{},{},{},{}});if(composer_->GetValue()!="OPERATOR DRAFT")return fail(__LINE__);
     TransmitEvent cancelled;cancelled.id=901;cancelled.state="Cancelled";receiveTransmit(cancelled);
     if(automaticTxOffset_||offset_->GetValue()!=station_.state().offsetHz)return fail(__LINE__);
     for(const auto* endState:{"Sent","Halted","Failed","Cancelled"}) {

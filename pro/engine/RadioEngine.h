@@ -65,6 +65,7 @@ struct TransmitEvent {
     std::string displayText;
     std::array<int,79> tones{};
     std::string sourceText;
+    std::string recipient; // From the actual encoded directed header, not text mentions.
 };
 // Ordered worker telemetry, independent of UI polling and transcript formatting.
 struct TransmitLifecycleEvent {std::uint64_t id=0;bool start=false;std::int64_t utcMs=0;};

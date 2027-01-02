@@ -4,6 +4,7 @@
 #include "core/MapLayers.h"
 #include "services/MapTiles.h"
 #include <wx/mstream.h>
+#include <wx/log.h>
 #include <wx/hyperlink.h>
 #include <future>
 #include <QDateTime>
@@ -30,7 +31,7 @@ class MapCanvas final:public wxPanel {
 public:
     StationMap& state;std::function<void()> changed;std::vector<std::vector<GeoPoint>> outlines;MapView view,cached;wxBitmap background;int cachedTheme=-1,cachedLayers=-1;
     struct Zone{wxString label;std::vector<GeoPoint> ring;};std::vector<Zone> zones;
-    bool offline;wxString cachePath;std::map<std::string,wxImage> tiles;std::map<std::string,std::int64_t> failures;std::future<QByteArray> tileJob;std::string tileKey;wxTimer tileTimer;bool drag=false;wxPoint previous;
+    bool offline;wxString cachePath;std::map<std::string,wxImage> tiles;std::map<std::string,std::int64_t> failures;std::future<QByteArray> tileJob;std::string tileKey;QUrl tileRequest;wxTimer tileTimer;bool drag=false;wxPoint previous;
     MapCanvas(wxWindow* parent,StationMap& s,std::function<void()> fn,bool isolated,const wxString& cache):wxPanel(parent),state(s),changed(std::move(fn)),offline(isolated),cachePath(cache),tileTimer(this){
         SetBackgroundStyle(wxBG_STYLE_PAINT);SetMinSize(FromDIP(wxSize(420,240)));SetToolTip("Wheel to zoom; drag to pan. AUTO ZOOM restores automatic framing.");
         auto file=std::filesystem::path(wxStandardPaths::Get().GetResourcesDir().ToStdString())/"Map/world-50m.txt";
@@ -47,9 +48,9 @@ public:
     }
     std::string key(const StreetTile& tile) const{return state.tileUrl+"|"+tile.key();}
     void pollTiles(){
-        if(tileJob.valid()&&tileJob.wait_for(std::chrono::seconds(0))==std::future_status::ready){try{const auto bytes=tileJob.get();wxMemoryInputStream stream(bytes.constData(),bytes.size());wxImage image(stream,wxBITMAP_TYPE_PNG);if(image.IsOk()&&image.GetWidth()==256&&image.GetHeight()==256){if(tiles.size()>=80)tiles.erase(tiles.begin());tiles[tileKey]=image;background=wxBitmap{};if(IsShownOnScreen())Refresh(false);}}catch(...){failures[tileKey]=QDateTime::currentMSecsSinceEpoch()+60000;background=wxBitmap{};if(IsShownOnScreen())Refresh(false);}if(failures.size()>160)failures.clear();}
+        if(tileJob.valid()&&tileJob.wait_for(std::chrono::seconds(0))==std::future_status::ready){try{const auto bytes=tileJob.get();wxMemoryInputStream stream(bytes.constData(),bytes.size());wxImage image;{wxLogNull quiet;image.LoadFile(stream,wxBITMAP_TYPE_PNG);}if(!image.IsOk()||image.GetWidth()!=256||image.GetHeight()!=256){discardMapTile(tileRequest,QString::fromStdString(cachePath.ToStdString()));throw std::runtime_error("Malformed street tile raster");}if(image.IsOk()){if(tiles.size()>=80)tiles.erase(tiles.begin());tiles[tileKey]=image;background=wxBitmap{};if(IsShownOnScreen())Refresh(false);}}catch(...){failures[tileKey]=QDateTime::currentMSecsSinceEpoch()+60000;background=wxBitmap{};if(IsShownOnScreen())Refresh(false);}if(failures.size()>160)failures.clear();}
         if(offline||!IsShownOnScreen()||!state.streets||tileJob.valid())return;frame();const auto size=GetClientSize();for(const auto& tile:visibleStreetTiles(view,size.x,size.y)){
-            const auto id=key(tile);if(tiles.contains(id)||(failures.contains(id)&&failures[id]>QDateTime::currentMSecsSinceEpoch()))continue;auto url=wxString::FromUTF8(state.tileUrl);url.Replace("{z}",wxString::Format("%d",tile.z));url.Replace("{x}",wxString::Format("%d",tile.x));url.Replace("{y}",wxString::Format("%d",tile.y));tileKey=id;const auto cache=QString::fromStdString(cachePath.ToStdString());tileJob=std::async(std::launch::async,[url,cache]{return fetchMapTile(QUrl(QString::fromStdString(url.ToStdString())),cache);});break;
+            const auto id=key(tile);if(tiles.contains(id)||(failures.contains(id)&&failures[id]>QDateTime::currentMSecsSinceEpoch()))continue;auto url=wxString::FromUTF8(state.tileUrl);url.Replace("{z}",wxString::Format("%d",tile.z));url.Replace("{x}",wxString::Format("%d",tile.x));url.Replace("{y}",wxString::Format("%d",tile.y));tileKey=id;tileRequest=QUrl(QString::fromStdString(url.ToStdString()));const auto cache=QString::fromStdString(cachePath.ToStdString());tileJob=std::async(std::launch::async,[url,cache]{return fetchMapTile(QUrl(QString::fromStdString(url.ToStdString())),cache);});break;
         }
     }
     void streets(wxDC& dc){if(!state.streets)return;const auto size=GetClientSize();const double scale=double(size.x)/view.span;const auto ink=accent(state.theme);
@@ -114,7 +115,10 @@ bool WorldMap::layerCheck(const wxString& path){
     if(canvas_->zones.empty()||canvas_->outlines.empty())return false;const auto saved=state_;const auto old=canvas_->view;state_.manual=true;state_.autoZoom=false;state_.streets=true;state_.gridLayer=true;state_.timezones=true;canvas_->view={-85,33.5,.004};
     wxBitmap fixture(256,256);{wxMemoryDC dc(fixture);dc.SetBackground(*wxWHITE_BRUSH);dc.Clear();dc.SetPen(wxPen(wxColour(90,90,90),7));dc.DrawLine(0,100,256,100);dc.DrawLine(140,0,140,256);dc.SetTextForeground(*wxBLACK);dc.SetFont(wxFontInfo(12));dc.DrawText("TEST ROAD",12,70);dc.DrawText("TEST TOWN",15,20);}
     for(const auto& tile:visibleStreetTiles(canvas_->view,canvas_->GetClientSize().x,canvas_->GetClientSize().y))canvas_->tiles[canvas_->key(tile)]=fixture.ConvertToImage();canvas_->background=wxBitmap{};canvas_->base();const auto streets=canvas_->background.ConvertToImage();state_.streets=false;canvas_->base();const auto plain=canvas_->background.ConvertToImage();const bool different=streets.IsOk()&&plain.IsOk()&&std::memcmp(streets.GetData(),plain.GetData(),streets.GetWidth()*streets.GetHeight()*3)!=0;state_.streets=true;canvas_->background=wxBitmap{};synchronize();canvas_->Update();bool savedImage=path.empty()||screenshot(path);
-    state_=saved;canvas_->view=old;canvas_->tiles.clear();canvas_->background=wxBitmap{};synchronize();return different&&savedImage;
+    bool malformedBackoff=false;if(canvas_->offline&&!canvas_->tileJob.valid()){
+        const std::string id="offline-invalid-raster";std::promise<QByteArray> bad;canvas_->tileJob=bad.get_future();canvas_->tileKey=id;canvas_->tileRequest=QUrl{};bad.set_value(QByteArray::fromHex("89504e470d0a1a0a0000000d494844520000010000000100080200000000000000"));canvas_->pollTiles();malformedBackoff=canvas_->failures.contains(id)&&!canvas_->tileJob.valid()&&!canvas_->tiles.contains(id);canvas_->failures.erase(id);
+    }
+    state_=saved;canvas_->view=old;canvas_->tiles.clear();canvas_->background=wxBitmap{};synchronize();return different&&savedImage&&malformedBackoff;
 }
 bool WorldMap::screenshot(const wxString& path){return captureWindow(*this,path);}
 }

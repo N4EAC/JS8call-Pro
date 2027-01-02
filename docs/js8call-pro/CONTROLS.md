@@ -1,3 +1,7 @@
+# BETA 1.17 map/contact defect follow-up
+
+Contact links follow the encoder’s actual recipient, history is bounded on both paths, operator changes and late/partial decodes preserve correct map state, and malformed tiles are evicted with backoff. [Details](BETA-1.17-MAP-DEFECTS.md).
+
 # BETA 1.16 speeds and station map
 
 Turbo (40) retains ID 2; Ultra (60), ID 8, adds four-second modem support. Station identity moves into the title bar; SETTINGS/MAP replace its header field. The independent offline station map has themes, collection gates, manual/automatic framing and PNG capture. [Details and limits](BETA-1.16-SPEEDS-AND-MAP.md).

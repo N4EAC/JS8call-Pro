@@ -92,6 +92,7 @@ struct Transmission {
     std::string text;
     std::string sourceText;
     bool weatherReply=false;
+    std::string recipient;
 };
 }
 
@@ -112,7 +113,7 @@ public:
     std::deque<EngineEvent> events;
     std::deque<Job> jobs;
     std::deque<Transmission> transmissions;
-    struct ActiveDraft {std::uint64_t id=0,generation=0,revision=0;EngineConfiguration cfg;std::vector<WireFrame> frames;std::string source,text;std::size_t started=0;bool allowed=false,manual=false;std::optional<std::pair<std::int64_t,int>> retune;} active;
+    struct ActiveDraft {std::uint64_t id=0,generation=0,revision=0;EngineConfiguration cfg;std::vector<WireFrame> frames;std::string source,text,recipient;std::size_t started=0;bool allowed=false,manual=false;std::optional<std::pair<std::int64_t,int>> retune;} active;
 
     std::condition_variable_any jobReady, transmitReady;
     std::atomic<std::uint64_t> sourceGeneration{1}, transmitGeneration{1};
@@ -202,14 +203,15 @@ public:
         {std::lock_guard lock(transmitMutex);if(!automatic&&preparedId&&normalizedTransmitText(wireText(original))==normalizedTransmitText(preparedText)&&preparedOffset>=0)cfg.station.offsetHz=preparedOffset;}
         const auto generation=transmitGeneration.load();const auto text=normalizedTransmitText(wireText(messaging.expand(original,messageContext(cfg),nowMs(),false)));
         if(!tune&&text.size()>5&&std::all_of(text.begin(),text.end(),[first=text.front()](unsigned char c){return c==first||std::isspace(c);}))throw std::invalid_argument("Repeated-character transmission rejected (stuck key).");
-        auto frames=tune ? std::vector<WireFrame>{} : encodeMessage(cfg.station.settings,text,cfg.station.speed,cfg.selectedCall,cfg.forceIdentify);
+        std::string recipient;
+        auto frames=tune ? std::vector<WireFrame>{} : encodeMessage(cfg.station.settings,text,cfg.station.speed,cfg.selectedCall,cfg.forceIdentify,false,&recipient);
         if(!tune&&frames.empty())return {false,"Message did not produce any JS8 frames."};
         if(frames.size()>256)return {false,"Message is too long (maximum 256 frames)."};
         const int count=tune ? 1 : frames.size();const auto id=nextMessageId++;
         { std::lock_guard lock(transmitMutex);
             if(generation!=transmitGeneration||!transmissions.empty()||outputActive||status().framesRemaining)return {false,"A transmission is already active or was cancelled."};
             if(!automatic&&preparedId&&normalizedTransmitText(wireText(original))==normalizedTransmitText(preparedText)){automatic=preparedId;preparedId=0;preparedText.clear();}
-            transmissions.push_back({std::move(frames),cfg,generation,rig.transmitToken(),tune,id,automatic,text,original,weatherReply});
+            transmissions.push_back({std::move(frames),cfg,generation,rig.transmitToken(),tune,id,automatic,text,original,weatherReply,recipient});
             updateStatus([&](auto& s) { s.framesRemaining=count;s.tuning=tune;s.messageEnded=false;s.message=tune ? "Tuning queued" : "Message queued for the next JS8 cycle"; });
             if(!tune)event(TransmitEvent{id,text,"Queued",nowMs(),cfg.station.offsetHz,0,count,cfg.station.speed,automatic!=0});
         }
@@ -466,7 +468,7 @@ public:
             { std::unique_lock lock(transmitMutex);
               if (!transmitReady.wait(lock, stop, [&] { return !transmissions.empty(); })) return;
               tx = std::move(transmissions.front()); transmissions.pop_front(); outputActive = true;
-              active={};active.id=tx.messageId;active.generation=tx.generation;active.cfg=tx.configuration;active.frames=tx.frames;active.source=tx.sourceText;active.text=tx.text;active.manual=!tx.tune&&!tx.automaticId;active.allowed=!tx.tune&&!tx.automaticId&&tx.frames.size()>1&&tx.sourceText.find('<')==std::string::npos;
+              active={};active.id=tx.messageId;active.generation=tx.generation;active.cfg=tx.configuration;active.frames=tx.frames;active.source=tx.sourceText;active.text=tx.text;active.recipient=tx.recipient;active.manual=!tx.tune&&!tx.automaticId;active.allowed=!tx.tune&&!tx.automaticId&&tx.frames.size()>1&&tx.sourceText.find('<')==std::string::npos;
               if(active.allowed){const auto commands=commandCatalog();for(const auto& f:tx.frames){const auto unpacked=unpackFrame({0,0,0,1500,f.packed,f.bits,1.0f,int(tx.configuration.station.speed)});if(unpacked.directed.size()>2)for(const auto& c:commands)if(c.token==unpacked.directed[2]&&c.buffered)active.allowed=false;}}
             }
             std::unique_ptr<TransmitAudio> stream;
@@ -526,7 +528,7 @@ public:
                 std::uint64_t revision=0;
                 for (std::size_t i=0;i<count && !cancelled();++i,target+=period) {
                     std::optional<std::pair<std::int64_t,int>> retune;
-                    {std::lock_guard lock(transmitMutex);if(active.id==tx.messageId){if(active.revision!=revision){tx.frames=active.frames;tx.text=active.text;tx.sourceText=active.source;revision=active.revision;count=tx.frames.size();}retune=active.retune;active.retune.reset();active.started=i+1;}}
+                    {std::lock_guard lock(transmitMutex);if(active.id==tx.messageId){if(active.revision!=revision){tx.frames=active.frames;tx.text=active.text;tx.sourceText=active.source;tx.recipient=active.recipient;revision=active.revision;count=tx.frames.size();}retune=active.retune;active.retune.reset();active.started=i+1;}}
                     if(retune){if(rigPrepared){const auto result=rig.endTransmit();rigPrepared=false;reportPtt(rig.state().ptt);if(!result.ok)throw std::runtime_error(result.message);}transmitting=false;if(cfg.rig.model&&retune->first!=cfg.station.requestedDialHz){const auto result=rig.setDial(retune->first).get();if(!result.ok)throw std::runtime_error(result.message);}tx.configuration.station.requestedDialHz=retune->first;tx.configuration.station.offsetHz=retune->second;event(RetuneEvent{retune->first,retune->second});}
 
                     const int shift = cfg.rig.split == RigSplit::None ? 0 : (cfg.station.offsetHz/500)*500-1500;
@@ -565,7 +567,7 @@ public:
                         const auto& frame=tx.frames[i];
                         const JS8::Event::Decoded decoded{0,0,0.0f,static_cast<float>(cfg.station.offsetHz),frame.packed,frame.bits,1.0f,static_cast<int>(speed)};
                         displayText+=unpackFrame(decoded).text;
-                        event(TransmitEvent{tx.messageId,tx.text,"Transmitting",startedUtc,cfg.station.offsetHz,static_cast<int>(i),static_cast<int>(count),cfg.station.speed,tx.automaticId!=0,displayText,frame.tones,tx.sourceText});
+                        event(TransmitEvent{tx.messageId,tx.text,"Transmitting",startedUtc,cfg.station.offsetHz,static_cast<int>(i),static_cast<int>(count),cfg.station.speed,tx.automaticId!=0,displayText,frame.tones,tx.sourceText,tx.recipient});
                     }
                     previewShift=shift;txPreview.clear();previewSamples=0;
                     stream->start(); write(wave);
@@ -605,7 +607,7 @@ public:
                 const bool success=completed&&released.ok;
                 try { messaging.finished(tx.automaticId,tx.text,messageContext(tx.configuration),startedUtc,success,started,displayText); }
                 catch(const std::exception& e) { updateStatus([&](auto& s) { s.message=std::string("Message log: ")+e.what(); }); }
-                event(TransmitEvent{tx.messageId,tx.text,success ? "Sent" : cancelled() ? "Halted" : "Failed",startedUtc,tx.configuration.station.offsetHz,sentFrames,static_cast<int>(tx.frames.size()),tx.configuration.station.speed,tx.automaticId!=0,displayText,{},tx.sourceText});
+                event(TransmitEvent{tx.messageId,tx.text,success ? "Sent" : cancelled() ? "Halted" : "Failed",startedUtc,tx.configuration.station.offsetHz,sentFrames,static_cast<int>(tx.frames.size()),tx.configuration.station.speed,tx.automaticId!=0,displayText,{},tx.sourceText,tx.recipient});
             }
             messaging.resetTimers(tx.configuration.station.speed,nowMs());
             {std::lock_guard lock(transmitMutex);if(active.id==tx.messageId)active={};outputActive=false;}
@@ -733,7 +735,7 @@ void RadioEngine::discardPrepared(){std::uint64_t id=0;{std::lock_guard lock(imp
 bool RadioEngine::canRetargetTransmit() const{std::lock_guard lock(impl_->transmitMutex);const auto& a=impl_->active;return a.manual&&a.generation==impl_->transmitGeneration&&a.started<a.frames.size();}
 Result RadioEngine::retargetTransmit(std::int64_t dial,int offset){std::lock_guard lock(impl_->transmitMutex);auto& a=impl_->active;if(!a.manual||a.generation!=impl_->transmitGeneration||a.started>=a.frames.size())return {false,"No editable future manual frame is available for QSY."};if(dial<1||dial>100000000000LL||offset<100||offset>4500)return {false,"TX QSY is outside the supported frequency range."};a.retune=std::pair{dial,offset};return {true,"QSY scheduled for the next frame; current frame remains unchanged."};}
 bool RadioEngine::typeaheadAllowed() const{std::lock_guard lock(impl_->transmitMutex);const auto& a=impl_->active;return a.allowed&&a.generation==impl_->transmitGeneration&&a.started&&a.started<a.frames.size();}
-Result RadioEngine::appendTypeahead(const std::string& source){try{std::lock_guard lock(impl_->transmitMutex);auto& a=impl_->active;if(!a.allowed||a.generation!=impl_->transmitGeneration||!a.started||a.started>=a.frames.size())return {false,"Typeahead is closed for this message/frame."};if(source==a.source)return {true,{}};const auto text=normalizedTransmitText(wireText(source));auto frames=encodeMessage(a.cfg.station.settings,text,a.cfg.station.speed,a.cfg.selectedCall,a.cfg.forceIdentify);if(frames.size()>256||frames.size()<=a.started)return {false,"Typeahead exceeds the frame limit or the editable boundary."};for(std::size_t i=0;i<a.started;++i)if(frames[i].packed!=a.frames[i].packed||frames[i].bits!=a.frames[i].bits)return {false,"This edit would change a frame already prepared for transmission."};a.frames=std::move(frames);a.source=source;a.text=text;++a.revision;return {true,"Unsent text updated; prepared frames are unchanged."};}catch(const std::exception& e){return {false,e.what()};}}
+Result RadioEngine::appendTypeahead(const std::string& source){try{std::lock_guard lock(impl_->transmitMutex);auto& a=impl_->active;if(!a.allowed||a.generation!=impl_->transmitGeneration||!a.started||a.started>=a.frames.size())return {false,"Typeahead is closed for this message/frame."};if(source==a.source)return {true,{}};const auto text=normalizedTransmitText(wireText(source));std::string recipient;auto frames=encodeMessage(a.cfg.station.settings,text,a.cfg.station.speed,a.cfg.selectedCall,a.cfg.forceIdentify,false,&recipient);if(frames.size()>256||frames.size()<=a.started)return {false,"Typeahead exceeds the frame limit or the editable boundary."};for(std::size_t i=0;i<a.started;++i)if(frames[i].packed!=a.frames[i].packed||frames[i].bits!=a.frames[i].bits)return {false,"This edit would change a frame already prepared for transmission."};a.frames=std::move(frames);a.source=source;a.text=text;a.recipient=std::move(recipient);++a.revision;return {true,"Unsent text updated; prepared frames are unchanged."};}catch(const std::exception& e){return {false,e.what()};}}
 Result RadioEngine::queueMessage(const std::string& text) {
     try {if(wireText(text).empty())return {false,"Message is empty."};const auto cfg=impl_->config();const auto expanded=normalizedTransmitText(wireText(impl_->messaging.expand(text,impl_->messageContext(cfg),nowMs(),false)));if(encodeMessage(cfg.station.settings,expanded,cfg.station.speed,{},cfg.forceIdentify).size()>256)return {false,"Message is too long (maximum 256 frames)."};impl_->messaging.messageNow(text,impl_->messageContext(impl_->config()),nowMs());return {true,"Message queued."};}
     catch(const std::exception& e){return {false,e.what()};}

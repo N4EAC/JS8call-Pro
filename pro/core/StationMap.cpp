@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/StationMap.h"
 #include "messaging/Messaging.h"
+#include "engine/RadioEngine.h"
 #include "core/upstream/Maidenhead.hpp"
 #include <algorithm>
 #include <cctype>
@@ -12,18 +13,30 @@ std::optional<GeoPoint> gridLocation(const std::string& input){
     for(unsigned i=0;i<grid.size()/2;++i){const bool letters=i%2==0;const int count=i==0?18:letters?24:10;dx/=count;dy/=count;p.lon+=(grid[i*2]-(letters?'A':'0'))*dx;p.lat+=(grid[i*2+1]-(letters?'A':'0'))*dy;}
     p.lon+=dx/2;p.lat+=dy/2;return p;
 }
-void StationMap::identity(std::string call,std::string grid){if(call==ownCall&&grid==ownGrid)return;ownCall=std::move(call);ownGrid=std::move(grid);++revision;}
-void StationMap::receive(const Activity& a,std::int64_t now){
-    if(!enabled||a.transmitted||a.replay||a.missingFrame||!a.sequenceValid||!a.checksumValid||!validCallsign(a.from)||baseCall(a.from)==baseCall(ownCall))return;
-    auto& s=stations[a.from];const bool fresh=s.messageId!=a.messageId||s.seen!=(a.lastUtcMs?a.lastUtcMs:a.utcMs);s.call=a.from;s.seen=a.lastUtcMs?a.lastUtcMs:a.utcMs;
-    if(!a.grid.empty())if(auto point=gridLocation(a.grid)){s.grid=a.grid;s.location=*point;s.located=true;}
-    s.heartbeat=a.command==" HEARTBEAT"||a.command==" HB"||a.command==" HEARTBEAT SNR";s.cq=a.command==" CQ";
-    if(!ownCall.empty()&&(a.to==ownCall||a.to==baseCall(ownCall)))s.contact=true;
-    if(a.complete&&fresh){s.messageId=a.messageId;if(s.located&&autoZoom&&!manual){focus=s.location;focusUntil=now+4000;}}
-    if(stations.size()>1000){auto oldest=std::min_element(stations.begin(),stations.end(),[](const auto& x,const auto& y){return x.second.seen<y.second.seen;});stations.erase(oldest);}
+void StationMap::identity(std::string call,std::string grid){
+    if(call==ownCall&&grid==ownGrid)return;
+    if(baseCall(call)!=baseCall(ownCall)){for(auto& [name,s]:stations)s.contact=false;focus.reset();focusUntil=0;}
+    ownCall=std::move(call);ownGrid=std::move(grid);
+    if(!ownCall.empty())std::erase_if(stations,[&](const auto& item){return baseCall(item.first)==baseCall(ownCall);});
     ++revision;
 }
-void StationMap::contacted(const std::string& call,std::int64_t now){if(!enabled||!validCallsign(call)||baseCall(call)==baseCall(ownCall))return;auto& s=stations[call];s.call=call;s.contact=true;if(!s.seen)s.seen=now;++revision;}
+void StationMap::enforceLimit(){
+    while(stations.size()>1000){auto oldest=std::min_element(stations.begin(),stations.end(),[](const auto& x,const auto& y){return x.second.seen<y.second.seen;});stations.erase(oldest);}
+}
+void StationMap::receive(const Activity& a,std::int64_t now){
+    if(!enabled||a.transmitted||a.replay||a.missingFrame||!a.sequenceValid||!a.checksumValid||!validCallsign(a.from)||baseCall(a.from)==baseCall(ownCall))return;
+    const auto stamp=a.lastUtcMs?a.lastUtcMs:a.utcMs;auto& s=stations[a.from];const bool older=stamp<s.seen;const bool fresh=!older&&(s.messageId!=a.messageId||s.seen!=stamp);s.call=a.from;
+    if((!older||!s.located)&&!a.grid.empty())if(auto point=gridLocation(a.grid)){s.grid=a.grid;s.location=*point;s.located=true;}
+    if(!older){s.seen=stamp;if(a.complete){s.heartbeat=a.command==" HEARTBEAT"||a.command==" HB"||a.command==" HEARTBEAT SNR";s.cq=a.command==" CQ";}}
+    if(a.complete&&!ownCall.empty()&&(a.to==ownCall||a.to==baseCall(ownCall)))s.contact=true;
+    if(a.complete&&fresh){s.messageId=a.messageId;if(s.located&&autoZoom&&!manual){focus=s.location;focusUntil=now+4000;}}
+    enforceLimit();++revision;
+}
+void StationMap::transmitted(const TransmitEvent& tx){if(tx.state=="Transmitting"&&!tx.displayText.empty())contacted(tx.recipient,tx.utcMs);}
+void StationMap::contacted(const std::string& call,std::int64_t now){
+    if(!enabled||!validCallsign(call)||baseCall(call)==baseCall(ownCall))return;
+    auto& s=stations[call];s.call=call;s.contact=true;s.seen=std::max(s.seen,now);enforceLimit();++revision;
+}
 void StationMap::clear(){stations.clear();focus.reset();focusUntil=0;++revision;}
 void StationMap::overview(){manual=false;focus.reset();focusUntil=0;++revision;}
 void StationMap::setAutomatic(bool value){autoZoom=value;overview();}

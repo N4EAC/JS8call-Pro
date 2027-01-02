@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <stdexcept>
 namespace js8pro {
+void discardMapTile(const QUrl& url,const QString& directory){if(url.isEmpty()||directory.isEmpty())return;QNetworkDiskCache cache;cache.setCacheDirectory(directory);cache.remove(url);}
 bool mapTilePng(const QByteArray& b){return b.size()>=33&&b.size()<=512*1024&&b.startsWith(QByteArray::fromHex("89504e470d0a1a0a"))&&b.mid(8,8)==QByteArray::fromHex("0000000d49484452")&&b.mid(16,8)==QByteArray::fromHex("0000010000000100");}
 QByteArray fetchMapTile(const QUrl& url,const QString& directory,bool allowLocal,int deadlineMs){
     const bool local=url.host()=="127.0.0.1"||url.host()=="localhost";if(!url.isValid()||(!url.userInfo().isEmpty())||url.hasFragment()||(url.scheme()!="https"&&!(allowLocal&&local&&url.scheme()=="http")))throw std::runtime_error("Street tile URL must use HTTPS.");
